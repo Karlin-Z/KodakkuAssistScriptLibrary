@@ -38,7 +38,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace KodakkuScripts.DancingMad;
-[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.0.3", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.0.3：石化眼在开始引路时同时读取双人位置并锁定左右分配，取消逐帧重新分配。")]
+[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.0.4", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.0.4：修复石化眼切换回放主视角后仍显示原玩家指路；箭头和圈高亮跟随当前视角，开始时的双人分配保持锁定。")]
 public class DancingMadIntegrated : IDisposable
 {
 #region 用户设置：通用 → P1 → P2 → P3 → P4 → P5
@@ -11761,7 +11761,6 @@ public class DancingMadIntegrated : IDisposable
         var myIndex = P4Guide_GetMyIndex(accessory);
         if (myIndex < 0 || myIndex >= 8)
             return;
-        bool marked;
         bool face;
         int generation;
         lock (P4Guide__p4Lock)
@@ -11770,11 +11769,10 @@ public class DancingMadIntegrated : IDisposable
                 return;
             P4Guide__p4XmlPetrifyDrawn[round] = true;
             generation = P4Guide__generation;
-            marked = P4Guide__p4XmlPetrifyStates[round, myIndex] != 0;
             face = Enumerable.Range(0, 8).Any(i => P4Guide__p4XmlPetrifyStates[round, i] == 2);
         }
 
-        P4Guide_DrawXmlPetrify(accessory, generation, round, marked, face, northAngle);
+        P4Guide_DrawXmlPetrify(accessory, generation, round, face, northAngle);
     }
 
     private static bool P4Guide_TryGetXmlPetrifyNorth(Vector3 position, double rotation, out double northAngle)
@@ -11854,8 +11852,6 @@ public class DancingMadIntegrated : IDisposable
                 return false;
             var firstId = party[firstIndex];
             var secondId = party[secondIndex];
-            if (myId != firstId && myId != secondId)
-                return false;
             var first = accessory.Data.Objects.SearchById(firstId);
             var second = accessory.Data.Objects.SearchById(secondId);
             if (first == null || !first.IsValid() || second == null || !second.IsValid())
@@ -11870,7 +11866,7 @@ public class DancingMadIntegrated : IDisposable
         }
     }
 
-    private void P4Guide_DrawXmlPetrify(ScriptAccessory accessory, int generation, int round, bool marked, bool face, double northAngle)
+    private void P4Guide_DrawXmlPetrify(ScriptAccessory accessory, int generation, int round, bool face, double northAngle)
     {
         var points = P4Guide_GetXmlPetrifyPoints(round, face, northAngle);
         var delay = round == 0 ? 0 : 4000;
@@ -11878,38 +11874,82 @@ public class DancingMadIntegrated : IDisposable
         var prefix = $"{P4Guide_DrawPrefix}_PetrifyXml_R{round + 1}";
         var highlight = new Vector4(1, 1, 2, 5);
         var other = new Vector4(3, 0.6f, 0.4f, 2);
-        P4Guide_DrawStaticCircle(accessory, $"{prefix}_Left", points[0], 1.0f, duration, marked ? highlight : other, delay);
-        P4Guide_DrawStaticCircle(accessory, $"{prefix}_Right", points[1], 1.0f, duration, marked ? highlight : other, delay);
-        P4Guide_DrawStaticCircle(accessory, $"{prefix}_Crowd", points[2], 1.5f, duration, marked ? other : highlight, delay);
-        if (!marked)
+        var party = accessory.Data.PartyList.ToArray();
+        var markedIds = new HashSet<uint>();
+        lock (P4Guide__p4Lock)
         {
-            P4Guide_DrawGuide(accessory, $"{prefix}_Guide", points[2], duration, delay);
-            return;
+            for (var i = 0; i < Math.Min(8, party.Length); i++)
+                if (P4Guide__p4XmlPetrifyStates[round, i] != 0)
+                    markedIds.Add(party[i]);
         }
+        void DrawCircle(string suffix, Vector3 point, float radius, bool eye)
+        {
+            var mine = markedIds.Contains(accessory.Data.Me);
+            var dp = DrawTools.Create(accessory, name: $"{prefix}_{suffix}", position: point, scale: new Vector2(radius), color: mine == eye ? highlight : other, delay: delay, duration: duration, scaleMode: ScaleMode.None);
+            DrawTools.Send(accessory, DrawModeEnum.Default, DrawTypeEnum.Circle, dp, current =>
+            {
+                if (generation != P4Guide__generation || P4Guide__phase != P4Guide_Phase.P4)
+                    return;
+                current.Color = markedIds.Contains(accessory.Data.Me) == eye ? highlight : other;
+            });
+        }
+        DrawCircle("Left", points[0], 1.0f, true);
+        DrawCircle("Right", points[1], 1.0f, true);
+        DrawCircle("Crowd", points[2], 1.5f, false);
 
-        var myId = P4Guide_GetMyId(accessory);
         if (delay == 0)
         {
-            P4Guide_DrawXmlPetrifyAssignedGuide(accessory, generation, round, myId, points[0], points[1], duration, prefix);
+            P4Guide_DrawXmlPetrifyAssignedGuide(accessory, generation, round, party, markedIds, points[0], points[1], points[2], duration, prefix);
         }
         else
         {
             // 第二轮等到箭头真正出现的时刻再取位置；延时跟随回放倍速、暂停与回跳。
-            ScriptRuntime.Schedule(accessory, delay, () => P4Guide_DrawXmlPetrifyAssignedGuide(accessory, generation, round, myId, points[0], points[1], duration, prefix));
+            ScriptRuntime.Schedule(accessory, delay, () => P4Guide_DrawXmlPetrifyAssignedGuide(accessory, generation, round, party, markedIds, points[0], points[1], points[2], duration, prefix));
         }
     }
 
-    private void P4Guide_DrawXmlPetrifyAssignedGuide(ScriptAccessory accessory, int generation, int round, uint myId, Vector3 left, Vector3 right, int duration, string prefix)
+    private void P4Guide_DrawXmlPetrifyAssignedGuide(ScriptAccessory accessory, int generation, int round, uint[] party, HashSet<uint> markedIds, Vector3 left, Vector3 right, Vector3 crowd, int duration, string prefix)
     {
         lock (P4Guide__p4Lock)
         {
             if (generation != P4Guide__generation || P4Guide__phase != P4Guide_Phase.P4)
                 return;
-            if (!P4Guide_TryGetXmlPetrifyTarget(accessory, round, myId, left, right, out var target))
-                return;
-            // 固定目标，无逐帧距离回调；移动、切换观察视角不会让这一轮的左右分配翻转。
-            var dp = DrawTools.Create(accessory, name: $"{prefix}_Guide", owner: myId, targetPosition: target, scale: new Vector2(0.5f), scaleMode: ScaleMode.YByDistance, color: P4Guide_GuideColor.V4, duration: duration);
-            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, dp);
+            // 无论开始时观察点名者还是人群，都在这一刻计算并锁定整对分配。
+            P4Guide_TryGetXmlPetrifyTarget(accessory, round, accessory.Data.Me, left, right, out _);
+            var targets = P4Guide__p4XmlPetrifyTargets[round];
+            bool TryResolve(uint viewId, out Vector3 target)
+            {
+                if (targets.TryGetValue(viewId, out target))
+                    return true;
+                target = crowd;
+                return party.Contains(viewId) && !markedIds.Contains(viewId);
+            }
+            var myId = accessory.Data.Me;
+            var ready = TryResolve(myId, out var target);
+            var dp = DrawTools.Create(accessory, name: $"{prefix}_Guide", owner: myId, targetPosition: target, scale: ready ? new Vector2(0.5f) : Vector2.Zero, scaleMode: ScaleMode.YByDistance, color: P4Guide_GuideColor.V4, duration: duration);
+            // 回调只跟随主视角查已锁定的结果，不再读取位置或计算距离。
+            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, dp, current =>
+            {
+                lock (P4Guide__p4Lock)
+                {
+                    if (generation != P4Guide__generation || P4Guide__phase != P4Guide_Phase.P4)
+                    {
+                        current.Scale = Vector2.Zero;
+                        return;
+                    }
+                    var viewId = accessory.Data.Me;
+                    current.Owner = viewId;
+                    if (TryResolve(viewId, out var viewTarget))
+                    {
+                        current.TargetPosition = viewTarget;
+                        current.Scale = new Vector2(0.5f);
+                    }
+                    else
+                    {
+                        current.Scale = Vector2.Zero;
+                    }
+                }
+            });
         }
     }
 

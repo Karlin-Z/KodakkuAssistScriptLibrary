@@ -829,7 +829,6 @@ export function runMergeReposChecks(): string[] {
         expect('build 正常退出', code === 0, show(code))
         const written = readJson<OnlineScriptEntry[]>(path.join(outDir, 'index.json'))
         expect('站点 index.json 条目正确', written.length === 5, show(written.length))
-        expect('index.html 已生成', fs.existsSync(path.join(outDir, 'index.html')))
         const rootWritten = readJson(rootOut)
         expect('根目录 json 内容一致', deepEqual(rootWritten, written))
         const writtenMap = readJson<Record<string, string>>(mapOut)

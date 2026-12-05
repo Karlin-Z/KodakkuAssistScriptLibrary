@@ -6,8 +6,8 @@
     "scripts": {
         "typecheck": "tsc --noEmit",
         "test": "node tests/selftest.ts && node tests/approval.mock.ts",
-        "format": "prettier --write --ignore-path ../.prettierignore . && npm --prefix ../web run format",
-        "format:check": "prettier --check --ignore-path ../.prettierignore . && npm --prefix ../web run format:check"
+        "format": "prettier --write --ignore-path ../.prettierignore .",
+        "format:check": "prettier --check --ignore-path ../.prettierignore ."
     },
     "devDependencies": {
         "@types/node": "^26.6.6",

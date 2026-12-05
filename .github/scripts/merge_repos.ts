@@ -77,10 +77,8 @@ export interface BuildOptions {
     outDir?: string
     rootJsonPath?: string
     guidMapPath?: string
-    rootJsonMode?: boolean
     forbidEmpty?: boolean
     strict?: boolean
-    noHtml?: boolean
 }
 
 /** 输出目标 */
@@ -89,33 +87,6 @@ export interface OutputDest {
     root: string
     guidMap: string
 }
-
-const INDEX_HTML_TEMPLATE = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KodakkuAssistScriptLibrary 索引</title>
-<style>
-  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
-         max-width: 860px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #24292f; }
-  code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
-  table { border-collapse: collapse; width: 100%; margin: 16px 0; }
-  th, td { border: 1px solid #d0d7de; padding: 6px 10px; text-align: left; }
-  th { background: #f6f8fa; }
-  .warn { color: #9a6700; }
-  .muted { color: #57606a; font-size: 0.9em; }
-</style>
-</head>
-<body>
-<h1>KodakkuAssistScriptLibrary 索引</h1>
-<p>共 <strong>{ENTRY_COUNT}</strong> 个脚本，来自 <strong>{OWNER_COUNT}</strong> 位贡献者。</p>
-{TABLE}
-{PROBLEMS}
-<p class="muted"><a href="index.json">index.json</a> · 最近生成：{GENERATED_AT}（UTC）</p>
-</body>
-</html>
-`
 
 /** 查找脚本文件 */
 export function discoverFiles(
@@ -391,57 +362,6 @@ export function mergeRecords(records: Array<[string, string, OnlineScriptEntry]>
     return { merged, conflicts, ownerCounts, guidMap }
 }
 
-/** 渲染贡献者表 */
-export function renderTable(ownerCounts: OwnerCounts): string {
-    const rows = ['<table>', '<tr><th>贡献者</th><th>收录脚本</th></tr>']
-    for (const owner of Object.keys(ownerCounts).sort()) {
-        rows.push(`<tr><td>${owner}</td><td>${ownerCounts[owner]}</td></tr>`)
-    }
-    rows.push('</table>')
-    return rows.join('\n')
-}
-
-/** 渲染问题列表 */
-export function renderProblems(conflicts: Conflict[], skipped: SkippedFile[]): string {
-    if (!conflicts.length && !skipped.length) return ''
-    const parts = ['<h2 class="warn">需要注意</h2>', '<ul>']
-    for (const [guid, winner, loser] of conflicts) {
-        parts.push(
-            `<li class="warn">Guid <code>${guid}</code> 重复：<code>${loser}</code> ` +
-                `与 <code>${winner}</code> 冲突，已保留前者。</li>`
-        )
-    }
-    for (const [rel, errors] of skipped) {
-        parts.push(`<li class="warn"><code>${rel}</code> 未通过校验，已跳过：${errors[0]}</li>`)
-    }
-    parts.push('</ul>')
-    return parts.join('\n')
-}
-
-/** 渲染说明页 */
-export function renderHtml(
-    merged: OnlineScriptEntry[],
-    ownerCounts: OwnerCounts,
-    conflicts: Conflict[],
-    skipped: SkippedFile[]
-): string {
-    return INDEX_HTML_TEMPLATE.replaceAll('{ENTRY_COUNT}', String(merged.length))
-        .replaceAll('{OWNER_COUNT}', String(Object.keys(ownerCounts).length))
-        .replaceAll('{TABLE}', renderTable(ownerCounts))
-        .replaceAll('{PROBLEMS}', renderProblems(conflicts, skipped))
-        .replaceAll('{GENERATED_AT}', formatUtcMinute(new Date()))
-}
-
-/** 格式化 UTC 时间 */
-function formatUtcMinute(date: Date): string {
-    /** 补零 */
-    const pad = (value: number): string => String(value).padStart(2, '0')
-    return (
-        `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ` +
-        `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`
-    )
-}
-
 /** 写文本文件 */
 export function writeText(filePath: string, text: string): void {
     const parent = path.dirname(path.resolve(filePath))
@@ -450,16 +370,10 @@ export function writeText(filePath: string, text: string): void {
 }
 
 /** 写出产物 */
-export function writeOutputs(
-    dest: OutputDest,
-    payload: string,
-    guidMap: GuidMap,
-    html: string
-): void {
+export function writeOutputs(dest: OutputDest, payload: string, guidMap: GuidMap): void {
     if (dest.site) {
         fs.mkdirSync(dest.site, { recursive: true })
         writeText(path.join(dest.site, 'index.json'), `${payload}\n`)
-        if (html) writeText(path.join(dest.site, 'index.html'), `${html}\n`)
     }
     if (dest.root) writeText(dest.root, `${payload}\n`)
     if (dest.guidMap) {
@@ -495,7 +409,7 @@ export type ReportStats = [
 ]
 
 /** 输出报告 */
-export function emitReport(stats: ReportStats, dest: OutputDest, noHtml = false): string {
+export function emitReport(stats: ReportStats, dest: OutputDest): string {
     const [merged, fileCounts, ownerCounts, conflicts, skipped, warnings] = stats
     const lines = ['## 📦 索引生成结果', '']
     lines.push(`- 收录脚本：**${merged.length}**`)
@@ -540,10 +454,7 @@ export function emitReport(stats: ReportStats, dest: OutputDest, noHtml = false)
     }
 
     const outputs = []
-    if (dest.site) {
-        const contents = noHtml ? 'index.json' : 'index.json + index.html'
-        outputs.push(`\`${dest.site}\`（${contents}）`)
-    }
+    if (dest.site) outputs.push(`\`${dest.site}\`（index.json）`)
     if (dest.root) outputs.push(`\`${dest.root}\``)
     if (dest.guidMap) outputs.push(`\`${dest.guidMap}\``)
     lines.push(`输出：${outputs.length ? outputs.join('、') : '没有指定输出'}`)
@@ -604,10 +515,8 @@ export function build(
         outDir = '',
         rootJsonPath = '',
         guidMapPath = '',
-        rootJsonMode = false,
         forbidEmpty = false,
-        strict = false,
-        noHtml = false
+        strict = false
     } = options
 
     // 收集数据
@@ -633,13 +542,9 @@ export function build(
 
     const dest = { site: outDir, root: rootJsonPath, guidMap: guidMapPath }
     const payload = JSON.stringify(merged, null, 2)
-    let html
-    if (noHtml) html = ''
-    else if (rootJsonMode) html = payload
-    else html = renderHtml(merged, ownerCounts, conflicts, skipped)
 
-    writeOutputs(dest, payload, guidMap, html)
-    emitReport([merged, fileCounts, ownerCounts, conflicts, skipped, warnings], dest, noHtml)
+    writeOutputs(dest, payload, guidMap)
+    emitReport([merged, fileCounts, ownerCounts, conflicts, skipped, warnings], dest)
 
     if (strict && (conflicts.length || skipped.length)) return 1
     return 0
@@ -654,8 +559,6 @@ export function main(argv = process.argv.slice(2)): number {
         'no-site': boolean
         'root-json': string
         'guid-map': string
-        'root-json-mode': boolean
-        'no-html': boolean
         repo: string
         branch: string
         'forbid-empty': boolean
@@ -670,8 +573,6 @@ export function main(argv = process.argv.slice(2)): number {
                 'no-site': { type: 'boolean', default: false },
                 'root-json': { type: 'string', default: '' },
                 'guid-map': { type: 'string', default: '' },
-                'root-json-mode': { type: 'boolean', default: false },
-                'no-html': { type: 'boolean', default: false },
                 repo: { type: 'string', default: '' },
                 branch: { type: 'string', default: '' },
                 'forbid-empty': { type: 'boolean', default: false },
@@ -718,10 +619,8 @@ export function main(argv = process.argv.slice(2)): number {
         outDir,
         rootJsonPath,
         guidMapPath,
-        rootJsonMode: args['root-json-mode'],
         forbidEmpty: args['forbid-empty'],
-        strict: args.strict,
-        noHtml: args['no-html']
+        strict: args.strict
     })
 }
 

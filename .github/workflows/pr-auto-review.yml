@@ -14,7 +14,7 @@ permissions:
   pull-requests: write # 留言 / 合并
   issues: write # 给跨作者 PR 添加标签
   statuses: write # 在当前 head 上记录跨作者审核状态，供 /approve 校验
-  actions: write # 合并后 dispatch Pages workflow（GITHUB_TOKEN 不能靠 push 触发它）
+  actions: write # 合并后 dispatch 索引 workflow（GITHUB_TOKEN 不能靠 push 触发它）
 
 # 同一个 PR 只保留最新一次审核，避免连推多个提交时并发合并
 concurrency:
@@ -34,7 +34,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      # 审核脚本运行时零依赖（tsc 类型检查在 Pages workflow 里统一执行）
+      # 审核脚本运行时零依赖（tsc 类型检查在索引 workflow 里统一执行）
       - name: 配置 Node
         uses: actions/setup-node@v7
         with:
@@ -68,15 +68,15 @@ jobs:
             --squash \
             --match-head-commit "$PR_HEAD_SHA"
 
-      # GITHUB_TOKEN 触发的 push 不会再触发 push 事件，所以必须显式 dispatch Pages workflow
+      # GITHUB_TOKEN 触发的 push 不会再触发 push 事件，所以必须显式 dispatch 索引 workflow
       # 只有确实合并成功时才需要重建索引（跨作者 PR 会跳过合并，不应触发）
-      - name: 触发 Pages 重新生成索引
+      - name: 触发索引重新生成
         if: ${{ success() && steps.merge.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: gh workflow run pages.yml --repo "$REPO" --ref "$DEFAULT_BRANCH"
+        run: gh workflow run index.yml --repo "$REPO" --ref "$DEFAULT_BRANCH"
 
       - name: 合并失败时留言说明
         if: ${{ failure() && steps.merge.outcome == 'failure' }}

@@ -16,7 +16,7 @@ permissions:
   pull-requests: write # 读取 PR / 发表评论
   issues: write # 评论 / 标签
   statuses: write # 读取审核状态；校验失败时把它改成 failure
-  actions: write # 合并后 dispatch Pages workflow
+  actions: write # 合并后 dispatch 索引 workflow
 
 # 同一个 PR 的批准命令串行处理，避免两个 /approve 并发合并
 concurrency:
@@ -54,10 +54,10 @@ jobs:
           COMMENT_TYPE: ${{ github.event.comment.user.type }}
         run: node .github/scripts/pr_review.ts --approve-comment
 
-      - name: 触发 Pages 重新生成索引
+      - name: 触发索引重新生成
         if: ${{ success() && steps.approve.outputs.merged == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: gh workflow run pages.yml --repo "$REPO" --ref "$DEFAULT_BRANCH"
+        run: gh workflow run index.yml --repo "$REPO" --ref "$DEFAULT_BRANCH"

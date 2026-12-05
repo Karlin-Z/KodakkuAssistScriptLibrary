@@ -38,7 +38,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace KodakkuScripts.DancingMad;
-[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.0.2", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.0.2：按XML对齐P4石化眼站位和时序，双人按H1/H2/D4优先级分配左右眼位。")]
+[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.0.3", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.0.3：石化眼在开始引路时同时读取双人位置并锁定左右分配，取消逐帧重新分配。")]
 public class DancingMadIntegrated : IDisposable
 {
 #region 用户设置：通用 → P1 → P2 → P3 → P4 → P5
@@ -9976,6 +9976,7 @@ public class DancingMadIntegrated : IDisposable
     // XML 的两轮石化列表：0=无，1=背对（真眼），2=面对（假眼）。加状态时保存真假，不用后来的真伪窗口覆盖。
     private readonly int[,] P4Guide__p4XmlPetrifyStates = new int[2, 8];
     private readonly bool[] P4Guide__p4XmlPetrifyDrawn = new bool[2];
+    private readonly Dictionary<uint, Vector3>[] P4Guide__p4XmlPetrifyTargets = { new(), new() };
     private bool P4Guide__p4XmlPetrifyTrueEye;
     private int P4Guide__p4XmlPetrifyPhase;
     private void P4Guide_Init(ScriptAccessory accessory)
@@ -10041,6 +10042,8 @@ public class DancingMadIntegrated : IDisposable
             P4Guide__p4HotpotResolved = false;
             Array.Clear(P4Guide__p4XmlPetrifyStates, 0, P4Guide__p4XmlPetrifyStates.Length);
             Array.Clear(P4Guide__p4XmlPetrifyDrawn, 0, P4Guide__p4XmlPetrifyDrawn.Length);
+            P4Guide__p4XmlPetrifyTargets[0].Clear();
+            P4Guide__p4XmlPetrifyTargets[1].Clear();
             P4Guide__p4XmlPetrifyTrueEye = false;
             P4Guide__p4XmlPetrifyPhase = 41;
         }
@@ -11825,13 +11828,16 @@ public class DancingMadIntegrated : IDisposable
         return firstChooses ? firstLeft <= firstRight : secondLeft > secondRight;
     }
 
-    private bool P4Guide_TryGetXmlPetrifyTarget(ScriptAccessory accessory, int round, int myIndex, Vector3 left, Vector3 right, out Vector3 target)
+    private bool P4Guide_TryGetXmlPetrifyTarget(ScriptAccessory accessory, int round, uint myId, Vector3 left, Vector3 right, out Vector3 target)
     {
         target = default;
-        var firstIndex = -1;
-        var secondIndex = -1;
         lock (P4Guide__p4Lock)
         {
+            var targets = P4Guide__p4XmlPetrifyTargets[round];
+            if (targets.Count != 0)
+                return targets.TryGetValue(myId, out target);
+            var firstIndex = -1;
+            var secondIndex = -1;
             for (var i = 0; i < 8; i++)
             {
                 if (P4Guide__p4XmlPetrifyStates[round, i] == 0)
@@ -11843,17 +11849,25 @@ public class DancingMadIntegrated : IDisposable
                 else
                     return false;
             }
+            var party = accessory.Data.PartyList;
+            if (secondIndex < 0 || secondIndex >= party.Count)
+                return false;
+            var firstId = party[firstIndex];
+            var secondId = party[secondIndex];
+            if (myId != firstId && myId != secondId)
+                return false;
+            var first = accessory.Data.Objects.SearchById(firstId);
+            var second = accessory.Data.Objects.SearchById(secondId);
+            if (first == null || !first.IsValid() || second == null || !second.IsValid())
+                return false;
+            // 开始引路时只读取一次双人位置，并在同一把锁内同时保存两人的相反目标。
+            var firstPosition = first.Position;
+            var secondPosition = second.Position;
+            var firstTakesLeft = P4Guide_XmlPetrifyFirstTakesLeft(firstIndex, firstPosition, secondIndex, secondPosition, left, right);
+            targets.Add(firstId, firstTakesLeft ? left : right);
+            targets.Add(secondId, firstTakesLeft ? right : left);
+            return targets.TryGetValue(myId, out target);
         }
-
-        if (secondIndex < 0 || (myIndex != firstIndex && myIndex != secondIndex) || secondIndex >= accessory.Data.PartyList.Count)
-            return false;
-        var first = accessory.Data.Objects.SearchById(accessory.Data.PartyList[firstIndex]);
-        var second = accessory.Data.Objects.SearchById(accessory.Data.PartyList[secondIndex]);
-        if (first == null || !first.IsValid() || second == null || !second.IsValid())
-            return false;
-        var firstTakesLeft = P4Guide_XmlPetrifyFirstTakesLeft(firstIndex, first.Position, secondIndex, second.Position, left, right);
-        target = (myIndex == firstIndex ? firstTakesLeft : !firstTakesLeft) ? left : right;
-        return true;
     }
 
     private void P4Guide_DrawXmlPetrify(ScriptAccessory accessory, int generation, int round, bool marked, bool face, double northAngle)
@@ -11874,25 +11888,29 @@ public class DancingMadIntegrated : IDisposable
         }
 
         var myId = P4Guide_GetMyId(accessory);
-        var myIndex = P4Guide_GetMyIndex(accessory);
-        var ready = P4Guide_TryGetXmlPetrifyTarget(accessory, round, myIndex, points[0], points[1], out var target);
-        var dp = DrawTools.Create(accessory, name: $"{prefix}_Guide", owner: myId, targetPosition: target, scale: ready ? new Vector2(0.5f) : Vector2.Zero, scaleMode: ScaleMode.YByDistance, color: P4Guide_GuideColor.V4, delay: delay, duration: duration);
-        // 两人的位置一起参与分配；仅保留本人的一条箭头，左右眼圈都保留。
-        DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, dp, current =>
+        if (delay == 0)
+        {
+            P4Guide_DrawXmlPetrifyAssignedGuide(accessory, generation, round, myId, points[0], points[1], duration, prefix);
+        }
+        else
+        {
+            // 第二轮等到箭头真正出现的时刻再取位置；延时跟随回放倍速、暂停与回跳。
+            ScriptRuntime.Schedule(accessory, delay, () => P4Guide_DrawXmlPetrifyAssignedGuide(accessory, generation, round, myId, points[0], points[1], duration, prefix));
+        }
+    }
+
+    private void P4Guide_DrawXmlPetrifyAssignedGuide(ScriptAccessory accessory, int generation, int round, uint myId, Vector3 left, Vector3 right, int duration, string prefix)
+    {
+        lock (P4Guide__p4Lock)
         {
             if (generation != P4Guide__generation || P4Guide__phase != P4Guide_Phase.P4)
                 return;
-            if (P4Guide_TryGetXmlPetrifyTarget(accessory, round, myIndex, points[0], points[1], out var currentTarget))
-            {
-                current.TargetPosition = currentTarget;
-                current.Scale = new Vector2(0.5f);
-            }
-            else
-            {
-                // 未收齐两人或任一实体不可用时暂不显示方向，避免退回各自就近而撞位。
-                current.Scale = Vector2.Zero;
-            }
-        });
+            if (!P4Guide_TryGetXmlPetrifyTarget(accessory, round, myId, left, right, out var target))
+                return;
+            // 固定目标，无逐帧距离回调；移动、切换观察视角不会让这一轮的左右分配翻转。
+            var dp = DrawTools.Create(accessory, name: $"{prefix}_Guide", owner: myId, targetPosition: target, scale: new Vector2(0.5f), scaleMode: ScaleMode.YByDistance, color: P4Guide_GuideColor.V4, duration: duration);
+            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, dp);
+        }
     }
 
     [ScriptMethod(name: "P4指路 · P4开始", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:49884"], userControl: false)]

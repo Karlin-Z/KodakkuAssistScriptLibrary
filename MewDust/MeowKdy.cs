@@ -38,19 +38,27 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace KodakkuScripts.DancingMad;
-[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.0.5", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.0.5：P4石化眼圈改为绿色与灰色的低透明空心圆环。")]
+[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1：新增P5遗弃末世四轮顺时针圆弧指路（分摊头标暂用00A1）；P3黑洞新增TDN优先级；统一文字/TTS开关与当前指路青色，保留下一步预览原色；修复P4石化眼完整空心圆环。")]
 public class DancingMadIntegrated : IDisposable
 {
 #region 用户设置：通用 → P1 → P2 → P3 → P4 → P5
     // 通用与调试设置
+    private static volatile bool _enablePrompts = true;
+    private static volatile bool _enableVanillaTts = true;
+    private static volatile bool _enableDailyRoutinesTts;
+    internal static readonly Vector4 UnifiedGuidanceColor = new(0f, 1f, 1f, 1f);
+    internal static bool EnablePrompts => _enablePrompts;
+    internal static bool EnableVanillaTts => _enableVanillaTts;
+    internal static bool EnableDailyRoutinesTts => _enableDailyRoutinesTts;
+
     [UserSetting("通用 启用文字提示")]
-    public bool enablePrompts { get; set; } = false;
+    public bool enablePrompts { get => _enablePrompts; set => _enablePrompts = value; }
 
     [UserSetting("通用 启用原生TTS")]
-    public bool enableVanillaTts { get; set; } = false;
+    public bool enableVanillaTts { get => _enableVanillaTts; set => _enableVanillaTts = value; }
 
     [UserSetting("通用 启用Daily Routines TTS (需要安装并启用Daily Routines插件!)")]
-    public bool enableDailyRoutinesTts { get; set; } = false;
+    public bool enableDailyRoutinesTts { get => _enableDailyRoutinesTts; set => _enableDailyRoutinesTts = value; }
 
     [UserSetting("通用 机制方向的颜色")]
         public ScriptColor colourOfDirectionIndicators { get; set; } = new() { V4 = new Vector4(1,1,0, 1) }; // Yellow by default.
@@ -148,9 +156,6 @@ public class DancingMadIntegrated : IDisposable
     [UserSetting("P3B1 - 二运黑洞指挥模式标点优先级")]
     public static P3Guide_BhPriStgEnum P3Guide_BhMarkPriority { get; set; } = P3Guide_BhPriStgEnum.HDT;
 
-    [UserSetting("P3B1 - 二运黑洞指挥模式标点优先级（自定义设置）")]
-    public static string P3Guide_BhMarkPriorityStr { get; set; } = "437658120";
-
     [UserSetting("P3B1 - 二运黑洞策略")]
     public static P3Guide_BhStgEnum P3Guide_BhStg { get; set; } = P3Guide_BhStgEnum.一人一根线;
 
@@ -170,12 +175,6 @@ public class DancingMadIntegrated : IDisposable
     [UserSetting("-----全局设置-----")]
     public bool P4Guide______Global_Settings_____ { get; set; } = true;
 
-    [UserSetting("是否开启屏幕文字提示")]
-    public bool P4Guide_EnableText { get; set; } = true;
-
-    [UserSetting("是否开启TTS语音提示")]
-    public bool P4Guide_EnableTTS { get; set; } = true;
-
     [UserSetting("鸳鸯锅标记")]
     public bool P4Guide_EnableP4HotpotMarks { get; set; } = false;
 
@@ -187,13 +186,10 @@ public class DancingMadIntegrated : IDisposable
 
     public bool P4Guide_DeveloperMode { get; set; } = false;
 
-    [UserSetting("指路/引导颜色")]
-    public ScriptColor P4Guide_GuideColor { get; set; } = new ScriptColor
-    {
-        V4 = new Vector4(0.0f, 1.0f, 1.0f, 1.0f)
-    };
-
     // P5 设置
+    [UserSetting("启用遗弃末世顺时针圆弧指路")]
+    public bool P5Draw_EnableForsakenGuide { get; set; } = true;
+
     [UserSetting("-----地火步进圈-----")]
     public bool P5Draw______Fire_Settings_____ { get; set; } = true;
 
@@ -307,12 +303,6 @@ public class DancingMadIntegrated : IDisposable
 
     [UserSetting("踩塔分配最大等待ms")]
     public int P5Draw_TowerAssignMaxWaitMs { get; set; } = 2500;
-
-    [UserSetting("踩塔线色")]
-    public ScriptColor P5Draw_TowerGuideColor { get; set; } = new ScriptColor
-    {
-        V4 = new Vector4(0f, 1f, 1f, 1f)
-    };
 
     [UserSetting("-----颜色-----")]
     public bool P5Draw______Color_Settings_____ { get; set; } = true;
@@ -728,10 +718,10 @@ public class DancingMadIntegrated : IDisposable
             {
                 if (enablePrompts)
                 {
-                    accessory.Method.TextInfo(prompt, SHENANIGAN_DURATION);
+                    accessory.TextInfo(prompt, SHENANIGAN_DURATION);
                 }
 
-                accessory.tts(prompt, enableVanillaTts, enableDailyRoutinesTts);
+                accessory.tts(prompt);
             }
         });
     }
@@ -812,10 +802,10 @@ public class DancingMadIntegrated : IDisposable
 
         if (enablePrompts)
         {
-            accessory.Method.TextInfo(text, PARTY_TEST_DURATION);
+            accessory.TextInfo(text, PARTY_TEST_DURATION);
         }
 
-        accessory.tts(text, enableVanillaTts, enableDailyRoutinesTts);
+        accessory.tts(text);
         if (enableDebugLogging)
         {
             accessory.Log.Debug($"\n----- Party Test Text -----\n{text}\n\n----- Party Test Log -----\n{log}");
@@ -3713,7 +3703,7 @@ public class DancingMadIntegrated : IDisposable
             currentProperties.Owner=accessory.Data.Me;
             currentProperties.TargetPosition=myPosition;
             currentProperties.ScaleMode|=ScaleMode.YByDistance;
-            currentProperties.Color=accessory.Data.DefaultSafeColor;
+            currentProperties.Color=UnifiedGuidanceColor;
             currentProperties.DestoryAt=10750;
             
             accessory.Method.SendDraw(DrawModeEnum.Imgui,DrawTypeEnum.Displacement,currentProperties);
@@ -3930,7 +3920,7 @@ public class DancingMadIntegrated : IDisposable
             currentProperties.Owner=accessory.Data.Me;
             currentProperties.TargetPosition=myPosition;
             currentProperties.ScaleMode|=ScaleMode.YByDistance;
-            currentProperties.Color=accessory.Data.DefaultSafeColor;
+            currentProperties.Color=UnifiedGuidanceColor;
             currentProperties.DestoryAt=MAXIMUM_DURATION;
             
             accessory.Method.SendDraw(DrawModeEnum.Imgui,DrawTypeEnum.Displacement,currentProperties);
@@ -3976,7 +3966,7 @@ public class DancingMadIntegrated : IDisposable
             currentProperties.Owner=accessory.Data.Me;
             currentProperties.TargetPosition=PHASE2_SUB2_RAW_TOWER_POSITION;
             currentProperties.ScaleMode|=ScaleMode.YByDistance;
-            currentProperties.Color=accessory.Data.DefaultSafeColor;
+            currentProperties.Color=UnifiedGuidanceColor;
             currentProperties.DestoryAt=MAXIMUM_DURATION;
             
             accessory.Method.SendDraw(DrawModeEnum.Imgui,DrawTypeEnum.Displacement,currentProperties);
@@ -4004,7 +3994,7 @@ public class DancingMadIntegrated : IDisposable
             currentProperties.Scale=new(2);
             currentProperties.Owner=accessory.Data.Me;
             currentProperties.ScaleMode|=ScaleMode.YByDistance;
-            currentProperties.Color=accessory.Data.DefaultSafeColor;
+            currentProperties.Color=UnifiedGuidanceColor;
             currentProperties.DestoryAt=5000;
 
             if(isFuturesEnd) {
@@ -4573,7 +4563,7 @@ public class DancingMadIntegrated : IDisposable
                 currentProperties.Owner=accessory.Data.Me;
                 currentProperties.TargetPosition=baitPosition;
                 currentProperties.ScaleMode|=ScaleMode.YByDistance;
-                currentProperties.Color=accessory.Data.DefaultSafeColor;
+                currentProperties.Color=UnifiedGuidanceColor;
                 currentProperties.DestoryAt=MAXIMUM_DURATION;
             
                 accessory.Method.SendDraw(DrawModeEnum.Imgui,DrawTypeEnum.Displacement,currentProperties);
@@ -4597,7 +4587,7 @@ public class DancingMadIntegrated : IDisposable
                 currentProperties.Position=baitPosition;
                 currentProperties.TargetPosition=myPosition;
                 currentProperties.ScaleMode|=ScaleMode.YByDistance;
-                currentProperties.Color=accessory.Data.DefaultDangerColor;
+                currentProperties.Color=UnifiedGuidanceColor;
                 currentProperties.DestoryAt=MAXIMUM_DURATION;
             
                 accessory.Method.SendDraw(DrawModeEnum.Imgui,DrawTypeEnum.Displacement,currentProperties);
@@ -4647,7 +4637,7 @@ public class DancingMadIntegrated : IDisposable
             currentProperties.Owner=accessory.Data.Me;
             currentProperties.TargetPosition=myPosition;
             currentProperties.ScaleMode|=ScaleMode.YByDistance;
-            currentProperties.Color=accessory.Data.DefaultSafeColor;
+            currentProperties.Color=UnifiedGuidanceColor;
             currentProperties.DestoryAt=MAXIMUM_DURATION;
             
             accessory.Method.SendDraw(DrawModeEnum.Imgui,DrawTypeEnum.Displacement,currentProperties);
@@ -6892,12 +6882,12 @@ public class DancingMadIntegrated : IDisposable
         二运黑洞
         - 含指路与指挥模式，需在用户设置开启，副本内使用 `/e kdyhd` 可测试标点优先级。
         - * 黑洞指路依赖标点，黑洞出现前需完成整个标点流程。
-        - 共有五种优先级配置，其中：
+        - 共有五种固定优先级配置，其中：
         - * HDT("43765812")：采用 H2 > H1 > D3 > D2 > D1 > D4 > MT > ST
-        - * HDT三麻取反("437658120")：基于 HDT，三麻优先级取反（ST > MT > ... > H2)
+        - * HDT三麻取反("437658120")：排序沿用 HDT，反转最后两个禁止标
         - * THD("12345678")：采用 MT > ST > H1 > H2 > D1 > D2 > D3 > D4
-        - * 若选择自定义，可从左到右细分各职能标点顺序，支持8位或9位输入。
-        - * 前八位由"1~8"组成，第九位输入"0"代表三麻取反，输入错误则回退到“HDT三麻取反”。
+        - * TDN("12567834")：采用 MT > ST > D1 > D2 > D3 > D4 > H1 > H2
+        - * 美式T2泥3("56781234")：采用 D1 > D2 > D3 > D4 > MT > ST > H1 > H2
 
         二运黑洞指挥策略 - 美式T2泥3
         - 根据职能与 Buff 固定标点，其本质为 DTH，但固定T摇2。
@@ -6945,8 +6935,8 @@ public class DancingMadIntegrated : IDisposable
         HDT,
         HDT三麻取反,
         THD,
+        TDN,
         美式T2泥3,
-        自定义
     }
 
 
@@ -6987,8 +6977,6 @@ public class DancingMadIntegrated : IDisposable
         {
             P3Guide__pdCaptain.Init(sa, "测试");
             var(priority, normalized) = P3Guide_构筑指挥优先级字段(P3Guide_BhMarkPriority);
-            if (P3Guide_BhMarkPriority == P3Guide_BhPriStgEnum.自定义)
-                sa.Method.SendChat($"/e 输入值：{P3Guide_BhMarkPriorityStr}");
             sa.Method.SendChat($"/e 实际作用值：{normalized}");
             P3Guide__pdCaptain.AddPriorities(priority);
             for (int i = 0; i < P3Guide__pdCaptain.Priorities.Count; i++)
@@ -7213,8 +7201,8 @@ public class DancingMadIntegrated : IDisposable
         using var eventScope = ScriptRuntime.Enter(sa);
         if (P3Guide__udmP3Param.当前阶段 <= 3101)
             return;
-        sa.Method.TextInfo($"艾克斯迪司 靠近死刑", 3000);
-        sa.Method.TTS($"艾克斯迪司 靠近死刑", 3);
+        sa.TextInfo($"艾克斯迪司 靠近死刑", 3000);
+        sa.TTS($"艾克斯迪司 靠近死刑", 3);
     }
 
     [ScriptMethod(name: "P3 · P3A_经纬聚爆（仅记录）", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:regex:^(47869|47870)$"], userControl: false)]
@@ -7333,8 +7321,8 @@ public class DancingMadIntegrated : IDisposable
         }
 
         sa.DrawGuidance(guidePos, 0, destroyTime, $"执行P3拉怪指路逻辑 {bossStr}", sa.Data.DefaultSafeColor);
-        sa.Method.TextInfo($"将 {bossStr} 拉到{regionStr}", 3000);
-        sa.Method.TTS($"将{bossStr}拉到{regionStr}", 3);
+        sa.TextInfo($"将 {bossStr} 拉到{regionStr}", 3000);
+        sa.TTS($"将{bossStr}拉到{regionStr}", 3);
     }
 
     private void P3Guide_执行水火指路逻辑(ScriptAccessory sa, int destroyTime)
@@ -7360,15 +7348,15 @@ public class DancingMadIntegrated : IDisposable
                 if (waterIndex >= 0)
                 {
                     P3Guide_DrawToCrystal(sa, P3Guide__udmP3Param.火水晶方位, destroyTime, $"水组去火");
-                    sa.Method.TextInfo($"靠近火水晶，集合放月环", 6000);
-                    sa.Method.TTS($"靠近火水晶 集合放月环", 3);
+                    sa.TextInfo($"靠近火水晶，集合放月环", 6000);
+                    sa.TTS($"靠近火水晶 集合放月环", 3);
                 }
 
                 if (fireIndex >= 0)
                 {
                     P3Guide_DrawToCrystal(sa, P3Guide__udmP3Param.水水晶方位, destroyTime, $"火组去水");
-                    sa.Method.TextInfo($"靠近水水晶，分散放钢铁", 6000);
-                    sa.Method.TTS($"靠近水水晶 分散放钢铁", 3);
+                    sa.TextInfo($"靠近水水晶，分散放钢铁", 6000);
+                    sa.TTS($"靠近水水晶 分散放钢铁", 3);
                 }
 
                 break;
@@ -7382,8 +7370,8 @@ public class DancingMadIntegrated : IDisposable
                 else
                 {
                     P3Guide_DrawToCrystal(sa, P3Guide__udmP3Param.火水晶方位, destroyTime, $"风水去水");
-                    sa.Method.TextInfo($"原地处理月环", 6000);
-                    sa.Method.TTS($"原地处理月环", 3);
+                    sa.TextInfo($"原地处理月环", 6000);
+                    sa.TTS($"原地处理月环", 3);
                 }
 
                 break;
@@ -7404,13 +7392,13 @@ public class DancingMadIntegrated : IDisposable
         var guidePos = basePos.RotateAndExtend(P3Guide_CrystalBasePos, angleBias.DegToRad());
         if (P3Guide__udmP3Param.当前轮为火())
         {
-            sa.Method.TextInfo($"远离 放火钢铁", 6000);
-            sa.Method.TTS($"远离放火钢铁", 3);
+            sa.TextInfo($"远离 放火钢铁", 6000);
+            sa.TTS($"远离放火钢铁", 3);
         }
         else
         {
-            sa.Method.TextInfo($"远离 吃水钢铁", 6000);
-            sa.Method.TTS($"远离吃水钢铁", 3);
+            sa.TextInfo($"远离 吃水钢铁", 6000);
+            sa.TTS($"远离吃水钢铁", 3);
         }
 
         guidePos = P3Guide__udmP3Param.基于水晶旋转(guidePos, P3Guide__udmP3Param.火水晶方位);
@@ -7440,13 +7428,13 @@ public class DancingMadIntegrated : IDisposable
         if (!P3Guide__udmP3Param.当前轮为火() && P3Guide__udmP3Param.水组有近战(sa) && isMelee)
         {
             guidePos = P3Guide_CrystalBasePos;
-            sa.Method.TextInfo($"集合放月环", 6000);
-            sa.Method.TTS($"集合放月环", 3);
+            sa.TextInfo($"集合放月环", 6000);
+            sa.TTS($"集合放月环", 3);
         }
         else
         {
-            sa.Method.TextInfo($"避开钢铁月环", 6000);
-            sa.Method.TTS($"避开钢铁月环", 3);
+            sa.TextInfo($"避开钢铁月环", 6000);
+            sa.TTS($"避开钢铁月环", 3);
         }
 
         guidePos = P3Guide__udmP3Param.基于水晶旋转(guidePos, P3Guide__udmP3Param.风水晶方位);
@@ -7496,8 +7484,8 @@ public class DancingMadIntegrated : IDisposable
         guidePos = P3Guide__udmP3Param.基于水晶旋转(guidePos, P3Guide__udmP3Param.风水晶方位);
         sa.DrawGuidance(guidePos, 0, destroyTime, $"DrawWindGuideByBuffAndIndex_Wf 风组指路", sa.Data.DefaultSafeColor);
         var dir = windIndex >= 2 ? "右" : "左";
-        sa.Method.TextInfo(P3Guide_BoAStg == P3Guide_BoAStgEnum.正攻 ? $"面向场中，前往 风水晶{dir} 吃分摊" : $"前往 风水晶", 6000);
-        sa.Method.TTS(P3Guide_BoAStg == P3Guide_BoAStgEnum.正攻 ? $"前往 风水晶{dir} 吃分摊" : $"前往风水晶", 3);
+        sa.TextInfo(P3Guide_BoAStg == P3Guide_BoAStgEnum.正攻 ? $"面向场中，前往 风水晶{dir} 吃分摊" : $"前往 风水晶", 6000);
+        sa.TTS(P3Guide_BoAStg == P3Guide_BoAStgEnum.正攻 ? $"前往 风水晶{dir} 吃分摊" : $"前往风水晶", 3);
     }
 
     private void P3Guide_DrawWaterGuideAlongCrystal_Wf(ScriptAccessory sa, int waterIndex, int myPriVal, int destroyTime)
@@ -7509,8 +7497,8 @@ public class DancingMadIntegrated : IDisposable
             P3Guide_DrawCrystalSightAvoid(sa, P3Guide__udmP3Param.火水晶方位, myPriVal, destroyTime);
             guidePos = P3Guide__udmP3Param.基于水晶旋转(guidePos, P3Guide__udmP3Param.水水晶方位);
             var needBackStr = P3Guide__udmP3Param.需要背对(myPriVal) ? "背对" : "面向";
-            sa.Method.TextInfo($"前往场中 {needBackStr}火水晶 吃火", 6000);
-            sa.Method.TTS($"前往场中{needBackStr}火水晶吃火", 3);
+            sa.TextInfo($"前往场中 {needBackStr}火水晶 吃火", 6000);
+            sa.TTS($"前往场中{needBackStr}火水晶吃火", 3);
         }
         else
         {
@@ -7518,8 +7506,8 @@ public class DancingMadIntegrated : IDisposable
             guidePos = P3Guide_CrystalBasePos.RotateAndExtend(P3Guide_Center, 0, distanceBias[waterIndex]);
             guidePos = P3Guide__udmP3Param.基于水晶旋转(guidePos, P3Guide__udmP3Param.水水晶方位);
             var dir = waterIndex >= 1 ? "外" : "内";
-            sa.Method.TextInfo($"前往 水水晶{dir} 准备判定", 6000);
-            sa.Method.TTS($"前往 水水晶{dir} 准备判定", 3);
+            sa.TextInfo($"前往 水水晶{dir} 准备判定", 6000);
+            sa.TTS($"前往 水水晶{dir} 准备判定", 3);
         }
 
         sa.DrawGuidance(guidePos, 0, destroyTime, $"DrawWaterGuideAlongCrystal_Wf 水组指路", sa.Data.DefaultSafeColor);
@@ -7534,8 +7522,8 @@ public class DancingMadIntegrated : IDisposable
             guidePos = P3Guide_CrystalBasePos.RotateAndExtend(P3Guide_Center, 0, distanceBias[fireIndex]);
             guidePos = P3Guide__udmP3Param.基于水晶旋转(guidePos, P3Guide__udmP3Param.火水晶方位);
             var dir = fireIndex >= 1 ? "外" : "内";
-            sa.Method.TextInfo($"前往 火水晶{dir} 准备判定", 6000);
-            sa.Method.TTS($"前往 火水晶{dir} 准备判定", 3);
+            sa.TextInfo($"前往 火水晶{dir} 准备判定", 6000);
+            sa.TTS($"前往 火水晶{dir} 准备判定", 3);
         }
         else
         {
@@ -7543,8 +7531,8 @@ public class DancingMadIntegrated : IDisposable
             P3Guide_DrawCrystalSightAvoid(sa, P3Guide__udmP3Param.水水晶方位, myPriVal, destroyTime);
             guidePos = P3Guide__udmP3Param.基于水晶旋转(guidePos, P3Guide__udmP3Param.火水晶方位);
             var needBackStr = P3Guide__udmP3Param.需要背对(myPriVal) ? "背对" : "面向";
-            sa.Method.TextInfo($"前往场中 {needBackStr}水水晶 吃火", 6000);
-            sa.Method.TTS($"前往场中{needBackStr}水水晶吃火", 3);
+            sa.TextInfo($"前往场中 {needBackStr}水水晶 吃火", 6000);
+            sa.TTS($"前往场中{needBackStr}水水晶吃火", 3);
         }
 
         sa.DrawGuidance(guidePos, 0, destroyTime, $"DrawFireGuideWf 火组指路", sa.Data.DefaultSafeColor);
@@ -7588,8 +7576,8 @@ public class DancingMadIntegrated : IDisposable
         if (sa.GetMyIndex() != (P3Guide__udmP3Param.拉艾克斯迪司的是MT ? 0 : 1))
             return;
         sa.DrawGuidance(ev.TargetId, 0, 5000, $"P3A_暴雷_死刑", sa.Data.DefaultSafeColor);
-        sa.Method.TextInfo($"前往 艾克斯迪司 脚下吃死刑", 3000);
-        sa.Method.TTS($"前往艾克斯迪司脚下吃死刑", 3);
+        sa.TextInfo($"前往 艾克斯迪司 脚下吃死刑", 3000);
+        sa.TTS($"前往艾克斯迪司脚下吃死刑", 3);
     }
 
     [ScriptMethod(name: "P3 · P3A_暴雷死刑后_拉Boss提示", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:47884"], suppress: 10000, userControl: true)]
@@ -7693,8 +7681,8 @@ public class DancingMadIntegrated : IDisposable
             2 => "左上",
             _ => "左下"
         };
-        sa.Method.TextInfo(isTank ? $"将 双BOSS 拉到{dirStr}" : $"于 {dirStr} 集合", 3000);
-        sa.Method.TTS(isTank ? $"将双BOSS拉到{dirStr}" : $"于 {dirStr} 集合", 3);
+        sa.TextInfo(isTank ? $"将 双BOSS 拉到{dirStr}" : $"于 {dirStr} 集合", 3000);
+        sa.TTS(isTank ? $"将双BOSS拉到{dirStr}" : $"于 {dirStr} 集合", 3);
     }
 
     private void P3Guide_执行二水火后引导指路逻辑(ScriptAccessory sa)
@@ -7715,8 +7703,8 @@ public class DancingMadIntegrated : IDisposable
             2 => "左上",
             _ => "左下"
         };
-        sa.Method.TextInfo($"去{dirStr} 引导超级跳", 3000);
-        sa.Method.TTS($"去{dirStr}引导超级跳", 3);
+        sa.TextInfo($"去{dirStr} 引导超级跳", 3000);
+        sa.TTS($"去{dirStr}引导超级跳", 3);
     }
 
     [ScriptMethod(name: "P3 · P3A_真空波", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:regex:^(47891)$"], userControl: true)]
@@ -7824,8 +7812,8 @@ public class DancingMadIntegrated : IDisposable
         var dp = sa.DrawLine(sa.Data.Me, P3Guide__udmP3Param.ObjectId_艾克斯迪司, 0, destroyTime, $"DrawWindGuideVw 与艾克斯迪司连线", (needBack ? 0 : 180f).DegToRad(), 1, 4.5f, sa.Data.DefaultSafeColor, draw: false);
         if (!phase3sub2_tankLimitBreakStrat)
             DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Arrow, dp);
-        sa.Method.TextInfo($"目标圈内 {needBackStr} 艾克斯迪司 击退", 4000);
-        sa.Method.TTS($"{needBackStr}Boss击退", 3);
+        sa.TextInfo($"目标圈内 {needBackStr} 艾克斯迪司 击退", 4000);
+        sa.TTS($"{needBackStr}Boss击退", 3);
     }
 
     private void P3Guide_DrawWaterFireGuideVw(ScriptAccessory sa, int groupIndex, int destroyTime, bool isWater)
@@ -7835,8 +7823,8 @@ public class DancingMadIntegrated : IDisposable
         var guidePos = basePos.RotateAndExtend(P3Guide_CrystalBasePos, (isWater ? -1 : 1) * angleBias[groupIndex].DegToRad(), 10f);
         guidePos = P3Guide__udmP3Param.基于水晶旋转(guidePos, P3Guide__udmP3Param.风水晶方位);
         sa.DrawGuidance(guidePos, 0, destroyTime, $"DrawWaterFireGuideVw 水组指路", sa.Data.DefaultSafeColor);
-        sa.Method.TextInfo($"防击退，然后与搭档分摊", 4000);
-        sa.Method.TTS($"防击退，然后与搭档分摊", 3);
+        sa.TextInfo($"防击退，然后与搭档分摊", 4000);
+        sa.TTS($"防击退，然后与搭档分摊", 3);
     }
 
     private void P3Guide_执行真空波逃课指路逻辑(ScriptAccessory sa)
@@ -7857,8 +7845,8 @@ public class DancingMadIntegrated : IDisposable
         var dp = sa.DrawLine(sa.Data.Me, P3Guide__udmP3Param.ObjectId_艾克斯迪司, 0, P3Guide__udmP3Param.真空波指路时间, $"执行真空波逃课指路逻辑 面向辅助正确面向", needBack ? 180f.DegToRad() : 0, 1f, 4.5f, sa.Data.DefaultSafeColor, draw: false);
         if (!phase3sub2_tankLimitBreakStrat)
             DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Arrow, dp);
-        sa.Method.TextInfo($"目标圈内 {needBackStr} 艾克斯迪司 击退", 4000);
-        sa.Method.TTS($"{needBackStr}Boss击退", 3);
+        sa.TextInfo($"目标圈内 {needBackStr} 艾克斯迪司 击退", 4000);
+        sa.TTS($"{needBackStr}Boss击退", 3);
     }
 
     private void P3Guide_DrawStaticGuideLineVw(ScriptAccessory sa, int destroyTime)
@@ -7894,23 +7882,11 @@ public class DancingMadIntegrated : IDisposable
         var priorityText = prioritySetting switch
         {
             P3Guide_BhPriStgEnum.THD => "12345678",
-            P3Guide_BhPriStgEnum.自定义 => P3Guide_BhMarkPriorityStr,
-            P3Guide_BhPriStgEnum.HDT三麻取反 => "437658120",
+            P3Guide_BhPriStgEnum.TDN => "12567834",
             P3Guide_BhPriStgEnum.美式T2泥3 => "56781234",
-            _ => "43765812"
+            _ => prioritySetting == P3Guide_BhPriStgEnum.HDT三麻取反 ? "437658120" : "43765812"
         };
         P3Guide__udmP3Param.混沌泥土最末 = prioritySetting == P3Guide_BhPriStgEnum.美式T2泥3;
-        return P3Guide_构筑指挥优先级字段(priorityText);
-    }
-
-    private (List<int> priority, string normalized) P3Guide_构筑指挥优先级字段(string prioritySetting)
-    {
-        var normalized = (prioritySetting ?? "").Trim();
-        // 长度必须为 8 或 9，若长度为 9，最后一位必须是 0
-        // 每一位都是 1~8，且互不相同
-        var isValid = (normalized.Length == 8 || (normalized.Length == 9 && normalized[8] == '0')) && normalized[..8].All(c => c is >= '1' and <= '8') && normalized[..8].Distinct().Count() == 8;
-        if (!isValid)
-            normalized = "437658120";
         var roleIdxMap = new Dictionary<char, int>
         {
             ['1'] = 0,
@@ -7924,10 +7900,10 @@ public class DancingMadIntegrated : IDisposable
         };
         var priority = new int[8];
         for (var i = 0; i < 8; i++)
-            // priority [职能] = 优先级，输入的"12345678"要再映射到"01(10)234567"
-            priority[roleIdxMap[normalized[i]]] = i + 1;
-        P3Guide__udmP3Param.黑洞三麻取反 = normalized.Length == 9 && normalized[8] == '0';
-        return (priority.ToList(), normalized);
+            // 数字表示队伍索引+1；字符串顺序即标点优先顺序。
+            priority[roleIdxMap[priorityText[i]]] = i + 1;
+        P3Guide__udmP3Param.黑洞三麻取反 = prioritySetting == P3Guide_BhPriStgEnum.HDT三麻取反;
+        return (priority.ToList(), priorityText);
     }
 
     [ScriptMethod(name: "P3 · *P3B_黑洞、冰封期间双Boss透明", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:regex:^(47867)$"], userControl: true)]
@@ -8007,8 +7983,8 @@ public class DancingMadIntegrated : IDisposable
         if (sa.GetMyIndex() > 1)
             return;
         sa.DrawGuidance(P3Guide_Center, 0, 3000, $"P3B_地震后拉回场中", sa.Data.DefaultSafeColor);
-        sa.Method.TextInfo($"将 双BOSS 拉回场中", 3000);
-        sa.Method.TTS($"将双BOSS拉回场中", 3);
+        sa.TextInfo($"将 双BOSS 拉回场中", 3000);
+        sa.TTS($"将双BOSS拉回场中", 3);
     }
 
     [ScriptMethod(name: "P3 · P3B_响亮亮耳光范围与指路", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:regex:^(4784[67])$"], userControl: true)]
@@ -8054,8 +8030,8 @@ public class DancingMadIntegrated : IDisposable
         }
 
         sa.DebugMsg($"{actionStr}");
-        sa.Method.TextInfo($"响亮亮耳光 {actionStr}", 3000);
-        sa.Method.TTS($"{actionStr}", 3);
+        sa.TextInfo($"响亮亮耳光 {actionStr}", 3000);
+        sa.TTS($"{actionStr}", 3);
     }
 
     [ScriptMethod(name: "P3 · P3B_白洞抬血提示", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:regex:^(48486)$"], userControl: true)]
@@ -8064,8 +8040,8 @@ public class DancingMadIntegrated : IDisposable
         using var eventScope = ScriptRuntime.Enter(sa);
         if (sa.GetMyIndex()is not 2 and not 3)
             return;
-        sa.Method.TextInfo($"抬满全队！", 3000, true);
-        sa.Method.TTS($"抬满全队", 3);
+        sa.TextInfo($"抬满全队！", 3000, true);
+        sa.TTS($"抬满全队", 3);
     }
 
     [ScriptMethod(name: "P3 · P3B_追踪巨大凯夫卡", eventType: EventTypeEnum.PlayActionTimeline, eventCondition: ["Id:7748", "SourceDataId:19504"], userControl: true)]
@@ -8079,7 +8055,7 @@ public class DancingMadIntegrated : IDisposable
         kefkaPos = kefkaPos.RotateAndExtend(P3Guide_Center, region * 45f.DegToRad());
         var color = new Vector4(0.1f, 1f, 1f, 1f);
         sa.DrawConnection(sa.Data.Me, kefkaPos, 0, 3000, $"跟踪巨大凯夫卡", color);
-        sa.Method.TextInfo($"凯夫卡重新出现了！", 1000);
+        sa.TextInfo($"凯夫卡重新出现了！", 1000);
     }
 
     [ScriptMethod(name: "P3 · P3B1_状态添加记录", eventType: EventTypeEnum.StatusAdd, eventCondition: ["StatusID:regex:^(300[456]|1604)$", "SourceId:E0000000"], userControl: P3Guide_Debugging)]
@@ -8423,8 +8399,8 @@ public class DancingMadIntegrated : IDisposable
         if (ttsHinted || !P3Guide__udmP3Param.玩家正在接线)
             return;
         P3Guide__udmP3Param.玩家正在接线 = false;
-        sa.Method.TextInfo($"回到人群", 2000);
-        sa.Method.TTS($"回到人群", 3);
+        sa.TextInfo($"回到人群", 2000);
+        sa.TTS($"回到人群", 3);
     }
 
     [ScriptMethod(name: "P3 · P3B1_黑洞接线指路_中途", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:47868", "TargetIndex:1"], userControl: true, suppress: 2500)]
@@ -8447,8 +8423,8 @@ public class DancingMadIntegrated : IDisposable
         {
             if (ttsHinted)
                 return true;
-            sa.Method.TextInfo($"去接线", 2000);
-            sa.Method.TTS($"去接线", 3);
+            sa.TextInfo($"去接线", 2000);
+            sa.TTS($"去接线", 3);
             P3Guide__udmP3Param.玩家正在接线 = true;
             return true;
         }
@@ -8879,9 +8855,10 @@ public class DancingMadIntegrated : IDisposable
         targetPos = targetPos.RotateAndExtend(P3Guide_Center, rotDeg.DegToRad(), P3Guide_BlizStg == P3Guide_BlizStgEnum.从场中引导后上下_NoCCHH ? -3 : 0);
         targetPos = P3Guide__udmP3Param.基于凯夫卡旋转(targetPos, P3Guide__udmP3Param.冰封北方位);
         P3Guide__udmP3Param.第二枚黄圈引导位置 = targetPos;
-        sa.DrawGuidance(initPos, 0, 3000, $"冰封路径一 黄圈 1", sa.Data.DefaultSafeColor);
-        sa.DrawGuidance(initPos, targetPos, 0, 3000, $"冰封路径一 黄圈 1->2", sa.Data.DefaultDangerColor);
-        sa.DrawGuidance(targetPos, 3000, 3000, $"冰封路径一 黄圈 2", sa.Data.DefaultSafeColor);
+        // 当前引路使用整合版青色，固定点间的下一步预览保留Usami危险色。
+        sa.DrawGuidance(initPos, 0, 3000, $"冰封路径一 黄圈 1", UnifiedGuidanceColor);
+        sa.DrawGuidance(initPos, targetPos, 0, 3000, $"冰封路径一 黄圈 1->2", sa.Data.DefaultDangerColor, preserveColor: true);
+        sa.DrawGuidance(targetPos, 3000, 3000, $"冰封路径一 黄圈 2", UnifiedGuidanceColor);
     }
 
     [ScriptMethod(name: "P3 · P3B2_冰封_引导路径二", eventType: EventTypeEnum.TargetIcon, eventCondition: ["Id:00A1"], userControl: P3Guide_Debugging)]
@@ -8922,15 +8899,15 @@ public class DancingMadIntegrated : IDisposable
         bool towerDelay = towerRegion == (P3Guide_BlizKefkaIsNorth ? P3Guide__udmP3Param.东塔方位 : P3Guide__udmP3Param.西塔方位);
         if (P3Guide__udmP3Param.是第一次分摊)
         {
-            sa.DrawGuidance(P3Guide__udmP3Param.第二枚黄圈引导位置, towerPos, 0, 3000, $"冰封路径二 黄圈 2->塔", sa.Data.DefaultDangerColor);
+            sa.DrawGuidance(P3Guide__udmP3Param.第二枚黄圈引导位置, towerPos, 0, 3000, $"冰封路径二 黄圈 2->塔", sa.Data.DefaultDangerColor, preserveColor: true);
             sa.DrawCircle(towerPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 塔范围", 5f, sa.Data.DefaultSafeColor);
-            sa.DrawGuidance(towerPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 黄圈 塔", sa.Data.DefaultSafeColor);
-            sa.DrawGuidance(towerPos, stackPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 踩塔->分摊", sa.Data.DefaultDangerColor);
+            sa.DrawGuidance(towerPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 黄圈 塔", UnifiedGuidanceColor);
+            sa.DrawGuidance(towerPos, stackPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 踩塔->分摊", sa.Data.DefaultDangerColor, preserveColor: true);
         }
         else
         {
             sa.DrawCircle(towerPos, towerDelay ? 1000 : 0, towerDelay ? 3000 : 4000, $"冰封路径二 塔范围", 6f, sa.Data.DefaultSafeColor);
-            sa.DrawGuidance(towerPos, towerDelay ? 1000 : 0, towerDelay ? 3000 : 4000, $"冰封路径二 塔 第二轮", sa.Data.DefaultSafeColor);
+            sa.DrawGuidance(towerPos, towerDelay ? 1000 : 0, towerDelay ? 3000 : 4000, $"冰封路径二 塔 第二轮", UnifiedGuidanceColor);
         }
     }
 
@@ -8942,13 +8919,13 @@ public class DancingMadIntegrated : IDisposable
         bool towerDelay = towerRegion == (P3Guide_BlizKefkaIsNorth ? P3Guide__udmP3Param.东塔方位 : P3Guide__udmP3Param.西塔方位);
         if (P3Guide__udmP3Param.是第一次分摊)
         {
-            sa.DrawGuidance(P3Guide__udmP3Param.第二枚黄圈引导位置, stackPos, 0, 3000, $"冰封路径二 黄圈 2->分摊", sa.Data.DefaultDangerColor);
-            sa.DrawGuidance(stackPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 黄圈 分摊", sa.Data.DefaultSafeColor);
-            sa.DrawGuidance(stackPos, towerPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 分摊->踩塔", sa.Data.DefaultDangerColor);
+            sa.DrawGuidance(P3Guide__udmP3Param.第二枚黄圈引导位置, stackPos, 0, 3000, $"冰封路径二 黄圈 2->分摊", sa.Data.DefaultDangerColor, preserveColor: true);
+            sa.DrawGuidance(stackPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 黄圈 分摊", UnifiedGuidanceColor);
+            sa.DrawGuidance(stackPos, towerPos, 3000, towerDelay ? 3500 : 2500, $"冰封路径二 分摊->踩塔", sa.Data.DefaultDangerColor, preserveColor: true);
         }
         else
         {
-            sa.DrawGuidance(stackPos, towerDelay ? 1000 : 0, towerDelay ? 3000 : 4000, $"冰封路径二 分摊 第二轮", sa.Data.DefaultSafeColor);
+            sa.DrawGuidance(stackPos, towerDelay ? 1000 : 0, towerDelay ? 3000 : 4000, $"冰封路径二 分摊 第二轮", UnifiedGuidanceColor);
         }
     }
 
@@ -8991,8 +8968,8 @@ public class DancingMadIntegrated : IDisposable
                 return;
             if (P3Guide__udmP3Param.当前阶段 != 3210)
                 return;
-            sa.Method.TextInfo($"远离场中 动动动", 3000);
-            sa.Method.TTS($"远离场中 动动动", 3);
+            sa.TextInfo($"远离场中 动动动", 3000);
+            sa.TTS($"远离场中 动动动", 3);
         });
     }
 #endregion P3 指路与特殊绘制
@@ -10051,16 +10028,16 @@ public class DancingMadIntegrated : IDisposable
 
     private void P4Guide_QTTS(string text, int rate = 0)
     {
-        if (!P4Guide_EnableTTS || P4Guide__acc == null)
+        if (P4Guide__acc == null)
             return;
-        P4Guide__acc.Method.TTS(text, rate);
+        P4Guide__acc.TTS(text, rate);
     }
 
     private void P4Guide_QText(string text, int duration, bool isWarning = false)
     {
-        if (!P4Guide_EnableText || P4Guide__acc == null)
+        if (P4Guide__acc == null)
             return;
-        P4Guide__acc.Method.TextInfo(text, duration, isWarning);
+        P4Guide__acc.TextInfo(text, duration, isWarning);
     }
 
     private void P4Guide_Alert(string text, int duration = 3000, bool isWarning = true)
@@ -11210,7 +11187,7 @@ public class DancingMadIntegrated : IDisposable
     private void P4Guide_DrawP4SelfGuide(ScriptAccessory accessory, string guideName, string targetName, Vector3 target, int duration, int delay = 0)
     {
         P4Guide_DrawGuide(accessory, guideName, target, duration, delay);
-        P4Guide_DrawStaticCircle(accessory, targetName, target, 0.25f, duration, P4Guide_GuideColor.V4);
+        P4Guide_DrawStaticCircle(accessory, targetName, target, 0.25f, duration, UnifiedGuidanceColor);
 
     }
 
@@ -11693,7 +11670,7 @@ public class DancingMadIntegrated : IDisposable
 
     private void P4Guide_DrawGuide(ScriptAccessory accessory, string name, Vector3 targetPosition, int duration, int delay = 0, Vector4? color = null)
     {
-        var dp = DrawTools.Create(accessory, name: name, owner: P4Guide_GetMyId(accessory), targetPosition: targetPosition, scale: new Vector2(0.5f), scaleMode: ScaleMode.YByDistance, color: color ?? P4Guide_GuideColor.V4, delay: delay, duration: duration);
+        var dp = DrawTools.Create(accessory, name: name, owner: P4Guide_GetMyId(accessory), targetPosition: targetPosition, scale: new Vector2(0.5f), scaleMode: ScaleMode.YByDistance, color: UnifiedGuidanceColor, delay: delay, duration: duration);
         DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, dp);
     }
 
@@ -11885,7 +11862,7 @@ public class DancingMadIntegrated : IDisposable
         void DrawCircle(string suffix, Vector3 point, float radius, bool eye)
         {
             var mine = markedIds.Contains(accessory.Data.Me);
-            var dp = DrawTools.Create(accessory, name: $"{prefix}_{suffix}", position: point, scale: new Vector2(radius), innerScale: new Vector2(Math.Max(0f, radius - 0.12f)), color: mine == eye ? highlight : other, delay: delay, duration: duration, scaleMode: ScaleMode.None);
+            var dp = DrawTools.Create(accessory, name: $"{prefix}_{suffix}", position: point, scale: new Vector2(radius), innerScale: new Vector2(Math.Max(0f, radius - 0.12f)), radian: 2 * float.Pi, color: mine == eye ? highlight : other, delay: delay, duration: duration, scaleMode: ScaleMode.None);
             DrawTools.Send(accessory, DrawModeEnum.Default, DrawTypeEnum.Donut, dp, current =>
             {
                 if (generation != P4Guide__generation || P4Guide__phase != P4Guide_Phase.P4)
@@ -11926,7 +11903,7 @@ public class DancingMadIntegrated : IDisposable
             }
             var myId = accessory.Data.Me;
             var ready = TryResolve(myId, out var target);
-            var dp = DrawTools.Create(accessory, name: $"{prefix}_Guide", owner: myId, targetPosition: target, scale: ready ? new Vector2(0.5f) : Vector2.Zero, scaleMode: ScaleMode.YByDistance, color: P4Guide_GuideColor.V4, duration: duration);
+            var dp = DrawTools.Create(accessory, name: $"{prefix}_Guide", owner: myId, targetPosition: target, scale: ready ? new Vector2(0.5f) : Vector2.Zero, scaleMode: ScaleMode.YByDistance, color: UnifiedGuidanceColor, duration: duration);
             // 回调只跟随主视角查已锁定的结果，不再读取位置或计算距离。
             DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, dp, current =>
             {
@@ -12296,7 +12273,7 @@ public class DancingMadIntegrated : IDisposable
             {
                 var targetPosition = mySide == P4Guide_P4HalfSide.Right ? r1 : l1;
                 P4Guide_DrawGuide(accessory, $"{P4Guide_DrawPrefix}_P4_First_Guide", targetPosition, P4Guide_P4GuideDurationMs);
-                P4Guide_DrawStaticCircle(accessory, $"{P4Guide_DrawPrefix}_P4_First_Target", targetPosition, 0.25f, P4Guide_P4GuideDurationMs, P4Guide_GuideColor.V4);
+                P4Guide_DrawStaticCircle(accessory, $"{P4Guide_DrawPrefix}_P4_First_Target", targetPosition, 0.25f, P4Guide_P4GuideDurationMs, UnifiedGuidanceColor);
                 P4Guide_DebugEcho(accessory, $"P4一运指路已画：my={P4Guide_PartyPriorityLabel(myIndex)} side={P4Guide_FormatP4Side(mySide)} color={P4Guide_FormatP4Color(colors[myIndex])} target={P4Guide_FormatPosition(targetPosition)} duration={P4Guide_P4GuideDurationMs}ms");
 
             }
@@ -13116,6 +13093,7 @@ public class DancingMadIntegrated : IDisposable
     private readonly object P5Draw__floodLock = new object ();
     private void P5Draw_Init(ScriptAccessory accessory)
     {
+        P5Draw_ResetForsakenGuide(accessory);
         lock (P5Draw__fireLock)
         {
             P5Draw__fireCount = 0;
@@ -13133,12 +13111,136 @@ public class DancingMadIntegrated : IDisposable
         P5Draw_ResetTowerGuideState(true);
     }
 
+    // 遗弃末世：圆心与12点由用户实测给出，角度从该12点顺时针计算。
+    private static readonly Vector3 P5Draw_ForsakenCenter = new(100.02f, 0f, 99.93f);
+    private static readonly Vector3 P5Draw_ForsakenTwelveOffset = new(0.05f, 0f, -9.59f);
+    private const string P5Draw_ForsakenPrefix = "KDYD_P5_Forsaken";
+    // 待实战确认：按用户指定暂用00A1作为P5分摊头标；确认后只修改此常量。
+    private const string P5Draw_ForsakenStackIcon = "00A1";
+    private readonly object P5Draw__forsakenLock = new();
+    private readonly HashSet<string> P5Draw__forsakenDamageSequences = new();
+    private bool P5Draw__forsakenActive, P5Draw__forsakenMoving;
+    private int P5Draw__forsakenCompleted;
+
+    private void P5Draw_ResetForsakenGuide(ScriptAccessory accessory)
+    {
+        lock (P5Draw__forsakenLock)
+        {
+            P5Draw__forsakenActive = P5Draw__forsakenMoving = false;
+            P5Draw__forsakenCompleted = 0;
+            P5Draw__forsakenDamageSequences.Clear();
+            accessory.Method.RemoveDraw($"^{P5Draw_ForsakenPrefix}_.*");
+        }
+    }
+
+    private static Vector3 P5Draw_ForsakenPoint(float clockwiseDegrees)
+    {
+        var a = clockwiseDegrees * MathF.PI / 180f;
+        var v = P5Draw_ForsakenTwelveOffset;
+        return P5Draw_ForsakenCenter + new Vector3(
+            v.X * MathF.Cos(a) - v.Z * MathF.Sin(a), 0f,
+            v.X * MathF.Sin(a) + v.Z * MathF.Cos(a));
+    }
+
+    [ScriptMethod(name: "P5 · 遗弃末世起跑点", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:47925"], userControl: false)]
+    public void P5Draw_OnForsakenStart(Event ev, ScriptAccessory accessory)
+    {
+        using var eventScope = ScriptRuntime.Enter(accessory);
+        if ((majorPhase != 5 && !skipPhaseChecks) || !P5Draw_EnableForsakenGuide)
+            return;
+        lock (P5Draw__forsakenLock)
+        {
+            if (P5Draw__forsakenActive || !ScriptRuntime.IsCurrent(accessory))
+                return;
+            P5Draw__forsakenActive = true;
+            P5Draw__forsakenMoving = false;
+            P5Draw__forsakenCompleted = 0;
+            P5Draw__forsakenDamageSequences.Clear();
+            accessory.Method.RemoveDraw($"^{P5Draw_ForsakenPrefix}_.*");
+            var dp = DrawTools.Create(accessory, name: $"{P5Draw_ForsakenPrefix}_Start", owner: accessory.Data.Me,
+                targetPosition: P5Draw_ForsakenPoint(225f), scale: new Vector2(1f),
+                scaleMode: ScaleMode.YByDistance, color: UnifiedGuidanceColor, duration: P5Draw_MAXIMUM_DURATION);
+            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, dp,
+                current => current.Owner = accessory.Data.Me);
+        }
+    }
+
+    [ScriptMethod(name: "P5 · 遗弃末世分摊圆弧指路", eventType: EventTypeEnum.TargetIcon, eventCondition: ["Id:" + P5Draw_ForsakenStackIcon], userControl: false)]
+    public void P5Draw_OnForsakenStack(Event ev, ScriptAccessory accessory)
+    {
+        using var eventScope = ScriptRuntime.Enter(accessory);
+        if ((majorPhase != 5 && !skipPhaseChecks) || !P5Draw_EnableForsakenGuide ||
+            !accessory.Data.PartyList.Any(id => (ulong)id == ev.TargetId))
+            return;
+        lock (P5Draw__forsakenLock)
+        {
+            if (!P5Draw__forsakenActive || P5Draw__forsakenMoving ||
+                P5Draw__forsakenCompleted >= 4 || !ScriptRuntime.IsCurrent(accessory))
+                return;
+            P5Draw__forsakenMoving = true;
+            accessory.Method.RemoveDraw($"^{P5Draw_ForsakenPrefix}_.*");
+            P5Draw_DrawForsakenArc(accessory, 225f + 90f * P5Draw__forsakenCompleted);
+        }
+    }
+
+    private void P5Draw_DrawForsakenArc(ScriptAccessory accessory, float startDegrees)
+    {
+        var middleOffset = P5Draw_ForsakenPoint(startDegrees + 45f) - P5Draw_ForsakenCenter;
+        var radius = new Vector2(P5Draw_ForsakenTwelveOffset.X, P5Draw_ForsakenTwelveOffset.Z).Length();
+        // Imgui圆弧的坐标为(x+r*sin(a),z+r*cos(a))，Rotation表示弧段中线。
+        var arc = DrawTools.Create(accessory, name: $"{P5Draw_ForsakenPrefix}_Arc",
+            position: P5Draw_ForsakenCenter, scale: new Vector2(radius + 0.1f),
+            innerScale: new Vector2(radius - 0.1f), radian: MathF.PI / 2f,
+            rotation: MathF.Atan2(middleOffset.X, middleOffset.Z), scaleMode: ScaleMode.None,
+            color: UnifiedGuidanceColor, duration: P5Draw_MAXIMUM_DURATION);
+        DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Donut, arc);
+        // 少量沿圆周的小箭头标明顺时针，不画穿过圆内的起终点直线。
+        for (var i = 1; i <= 3; i++)
+        {
+            var angle = startDegrees + 22.5f * i;
+            var arrow = DrawTools.Create(accessory, name: $"{P5Draw_ForsakenPrefix}_Direction{i}",
+                position: P5Draw_ForsakenPoint(angle - 3f), targetPosition: P5Draw_ForsakenPoint(angle + 3f),
+                scale: new Vector2(0.65f), scaleMode: ScaleMode.YByDistance,
+                color: UnifiedGuidanceColor, duration: P5Draw_MAXIMUM_DURATION);
+            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Arrow, arrow);
+        }
+        var end = DrawTools.Create(accessory, name: $"{P5Draw_ForsakenPrefix}_Destination",
+            position: P5Draw_ForsakenPoint(startDegrees + 90f), scale: new Vector2(0.4f),
+            innerScale: new Vector2(0.28f), radian: 2f * MathF.PI, scaleMode: ScaleMode.None,
+            color: UnifiedGuidanceColor, duration: P5Draw_MAXIMUM_DURATION);
+        DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Donut, end);
+    }
+
+    [ScriptMethod(name: "P5 · 遗弃末世分摊结算清图", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:47929"], userControl: false)]
+    public void P5Draw_OnForsakenHit(Event ev, ScriptAccessory accessory)
+    {
+        using var eventScope = ScriptRuntime.Enter(accessory);
+        if ((majorPhase != 5 && !skipPhaseChecks) ||
+            !accessory.Data.PartyList.Any(id => (ulong)id == ev.TargetId))
+            return;
+        lock (P5Draw__forsakenLock)
+        {
+            if (!P5Draw__forsakenActive || !P5Draw__forsakenMoving || !ScriptRuntime.IsCurrent(accessory))
+                return;
+            // 一次分摊对多人分别发ActionEffect；Sequence相同的结算只消费一次。
+            var sequence = ev["Sequence"];
+            if (!string.IsNullOrEmpty(sequence) && !P5Draw__forsakenDamageSequences.Add($"{ev.SourceId}:{sequence}"))
+                return;
+            P5Draw__forsakenMoving = false;
+            P5Draw__forsakenCompleted++;
+            accessory.Method.RemoveDraw($"^{P5Draw_ForsakenPrefix}_.*");
+            if (P5Draw__forsakenCompleted == 4)
+                P5Draw__forsakenActive = false;
+        }
+    }
+
     [ScriptMethod(name: "P5 · 地火安全点初始化", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:47931"], userControl: false)]
     public void P5Draw_OnFireSafeGuideStart(Event @event, ScriptAccessory accessory)
     {
         using var eventScope = ScriptRuntime.Enter(accessory);
         if (majorPhase != 5 && !skipPhaseChecks)
             return;
+        P5Draw_ResetForsakenGuide(accessory);
         lock (P5Draw__fireLock)
         {
             P5Draw_EnsureFireSequenceInitialized(accessory);
@@ -13391,7 +13493,8 @@ public class DancingMadIntegrated : IDisposable
     {
         if (durationMs <= 0)
             return;
-        var dp = DrawTools.Create(accessory, name: $"{P5Draw_FireSafePrefix}_{suffix}", owner: accessory.Data.Me, targetPosition: target, scale: new Vector2(P5Draw_FireGuideWidth), scaleMode: ScaleMode.YByDistance, color: color, delay: delayMs, duration: durationMs);
+        // 每段出现时即为当前指路；路线预览在 DrawFireRouteLine 中保留源颜色。
+        var dp = DrawTools.Create(accessory, name: $"{P5Draw_FireSafePrefix}_{suffix}", owner: accessory.Data.Me, targetPosition: target, scale: new Vector2(P5Draw_FireGuideWidth), scaleMode: ScaleMode.YByDistance, color: UnifiedGuidanceColor, delay: delayMs, duration: durationMs);
         DrawTools.Send(accessory, P5Draw_DMG, DrawTypeEnum.Displacement, dp);
     }
 
@@ -13400,7 +13503,7 @@ public class DancingMadIntegrated : IDisposable
         if (durationMs <= 0)
             return;
         var dp = DrawTools.Create(accessory, name: $"{P5Draw_FireSafePrefix}_{suffix}", position: from, targetPosition: to, scale: new Vector2(P5Draw_FireRouteLineWidth), scaleMode: ScaleMode.YByDistance, color: color, delay: delayMs, duration: durationMs);
-        DrawTools.Send(accessory, P5Draw_DMG, DrawTypeEnum.Arrow, dp);
+        DrawTools.Send(accessory, P5Draw_DMG, DrawTypeEnum.Arrow, dp, preserveColor: true);
     }
 
     private void P5Draw_RemoveFireSafeGuideDraws(ScriptAccessory accessory)
@@ -13826,7 +13929,7 @@ public class DancingMadIntegrated : IDisposable
             markIndex = P5Draw__towerMarkOrder.GetValueOrDefault(partyIndex, 0);
         if (P5Draw_TowerEnableMark)
             accessory.Method.Mark(owner, P5Draw_TowerMarks[Math.Clamp(markIndex, 0, P5Draw_TowerMarks.Length - 1)]);
-        var dp = DrawTools.Create(accessory, name: $"{P5Draw_TowerPrefix}_g{partyIndex}", owner: owner, targetPosition: pos, scale: new Vector2(1.5f), scaleMode: ScaleMode.YByDistance, color: P5Draw_TowerGuideColor.V4, duration: P5Draw_TowerGuideDurationMs);
+        var dp = DrawTools.Create(accessory, name: $"{P5Draw_TowerPrefix}_g{partyIndex}", owner: owner, targetPosition: pos, scale: new Vector2(1.5f), scaleMode: ScaleMode.YByDistance, color: UnifiedGuidanceColor, duration: P5Draw_TowerGuideDurationMs);
         DrawTools.Send(accessory, P5Draw_DMG, DrawTypeEnum.Displacement, dp);
     }
 
@@ -14259,6 +14362,7 @@ public class DancingMadIntegrated : IDisposable
             return;
         _runtimeAccessory = null;
         ScriptRuntime.Stop(accessory);
+        P5Draw_ResetForsakenGuide(accessory);
         P3Guide__runId++;
         P4Guide__generation++;
         P4Guide_ResetP4State();
@@ -14292,19 +14396,35 @@ public class DancingMadIntegrated : IDisposable
 #region 共用解析、绘图与P3状态工具
 public static class AccessoryTools
 {
-    public static void tts(this ScriptAccessory accessory, string text, bool enableVanillaTts, bool enableDailyRoutinesTts)
+    public static void tts(this ScriptAccessory accessory, string text)
     {
-        if (enableVanillaTts)
-        {
-            accessory.Method.TTS(text);
-        }
+        accessory.TTS(text);
+    }
+
+    public static void TextInfo(this ScriptAccessory accessory, string text, int duration, bool isWarning = false)
+    {
+        if (!DancingMadIntegrated.EnablePrompts)
+            return;
+        if (isWarning)
+            accessory.Method.TextInfo(text, duration, true);
         else
-        {
-            if (enableDailyRoutinesTts)
-            {
-                accessory.Method.SendChat($"/pdr tts {text}");
-            }
-        }
+            accessory.Method.TextInfo(text, duration);
+    }
+
+    public static void TTS(this ScriptAccessory accessory, string text)
+    {
+        if (DancingMadIntegrated.EnableVanillaTts)
+            accessory.Method.TTS(text);
+        else if (DancingMadIntegrated.EnableDailyRoutinesTts)
+            accessory.Method.SendChat($"/pdr tts {text}");
+    }
+
+    public static void TTS(this ScriptAccessory accessory, string text, int rate)
+    {
+        if (DancingMadIntegrated.EnableVanillaTts)
+            accessory.Method.TTS(text, rate);
+        else if (DancingMadIntegrated.EnableDailyRoutinesTts)
+            accessory.Method.SendChat($"/pdr tts {text}");
     }
 
     public static void Debug(this ScriptAccessory sa, object message)
@@ -14999,8 +15119,15 @@ internal static class DrawTools
     /// <param name = "color">使用颜色</param>
     /// <param name = "draw">是否直接绘制</param>
     /// <returns></returns>
-    public static DrawPropertiesEdit DrawGuidance(this ScriptAccessory sa, object ownerObj, object targetObj, int delay, int destroy, string name, Vector4 color, float rotation = 0, float width = 1f, bool draw = true) => sa.DrawOwnerBase(ownerObj, targetObj, delay, destroy, name, 0, rotation, width, width, 0, 0, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, color, false, true, draw);
-    public static DrawPropertiesEdit DrawGuidance(this ScriptAccessory sa, object targetObj, int delay, int destroy, string name, Vector4 color, float rotation = 0, float width = 1f, bool draw = true) => sa.DrawGuidance((ulong)sa.Data.Me, targetObj, delay, destroy, name, color, rotation, width, draw);
+    public static DrawPropertiesEdit DrawGuidance(this ScriptAccessory sa, object ownerObj, object targetObj, int delay, int destroy, string name, Vector4 color, float rotation = 0, float width = 1f, bool draw = true, bool preserveColor = false)
+    {
+        var dp = sa.DrawOwnerBase(ownerObj, targetObj, delay, destroy, name, 0, rotation, width, width, 0, 0, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, color, false, true, false);
+        if (draw)
+            Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, dp, preserveColor: preserveColor);
+        return dp;
+    }
+
+    public static DrawPropertiesEdit DrawGuidance(this ScriptAccessory sa, object targetObj, int delay, int destroy, string name, Vector4 color, float rotation = 0, float width = 1f, bool draw = true, bool preserveColor = false) => sa.DrawGuidance((ulong)sa.Data.Me, targetObj, delay, destroy, name, color, rotation, width, draw, preserveColor);
     /// <summary>
     /// 返回圆形绘图
     /// </summary>
@@ -15079,10 +15206,12 @@ internal static class DrawTools
         return dp;
     }
 
-    public static void Send(ScriptAccessory accessory, DrawModeEnum mode, DrawTypeEnum type, DrawPropertiesEdit properties, DrawCallbackDelegate callback = null)
+    public static void Send(ScriptAccessory accessory, DrawModeEnum mode, DrawTypeEnum type, DrawPropertiesEdit properties, DrawCallbackDelegate callback = null, bool preserveColor = false)
     {
         if (!ScriptRuntime.IsCurrent(accessory))
             return;
+        if (type == DrawTypeEnum.Displacement && !preserveColor)
+            properties.Color = DancingMadIntegrated.UnifiedGuidanceColor;
         if (callback == null)
             accessory.Method.SendDraw(mode, type, properties);
         else

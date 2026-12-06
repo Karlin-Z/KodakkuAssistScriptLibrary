@@ -610,12 +610,12 @@
   {
     "Name": "妖星乱舞绝境战 P1-P5 整合版",
     "Guid": "7683ff42-5a9b-4987-a4f4-7f148597b19b",
-    "Version": "1.0.1",
+    "Version": "1.0.1.1",
     "Author": "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer",
     "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/MewDust/MeowKdy.cs",
     "Note": "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。",
-    "UpdateInfo": "1.0.1：新增P5遗弃末世四轮顺时针圆弧指路（分摊头标暂用00A1）；P3黑洞新增TDN优先级；统一文字/TTS开关与当前指路青色，保留下一步预览原色；修复P4石化眼完整空心圆环。",
-    "UpdateTime": "2026-12-06T18:38:42Z",
+    "UpdateInfo": "1.0.1.1：P1固定半场实际分散时按XML火真假、原始冰方向及TH/DPS分组引路至对应站位中心，持续至本人受到47771后切换预站位，不新增圆圈。",
+    "UpdateTime": "2026-12-06T20:51:30Z",
     "TerritoryIds": [
       1363
     ]

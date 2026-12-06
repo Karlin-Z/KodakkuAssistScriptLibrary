@@ -38,7 +38,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace KodakkuScripts.DancingMad;
-[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.0.4", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.0.4：修复石化眼切换回放主视角后仍显示原玩家指路；箭头和圈高亮跟随当前视角，开始时的双人分配保持锁定。")]
+[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.0.5", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.0.5：P4石化眼圈改为绿色与灰色的低透明空心圆环。")]
 public class DancingMadIntegrated : IDisposable
 {
 #region 用户设置：通用 → P1 → P2 → P3 → P4 → P5
@@ -11872,8 +11872,8 @@ public class DancingMadIntegrated : IDisposable
         var delay = round == 0 ? 0 : 4000;
         var duration = round == 0 ? 6000 : 7800;
         var prefix = $"{P4Guide_DrawPrefix}_PetrifyXml_R{round + 1}";
-        var highlight = new Vector4(1, 1, 2, 5);
-        var other = new Vector4(3, 0.6f, 0.4f, 2);
+        var highlight = new Vector4(0f, 1f, 0f, 0.4f);
+        var other = new Vector4(0.5f, 0.5f, 0.5f, 0.25f);
         var party = accessory.Data.PartyList.ToArray();
         var markedIds = new HashSet<uint>();
         lock (P4Guide__p4Lock)
@@ -11885,8 +11885,8 @@ public class DancingMadIntegrated : IDisposable
         void DrawCircle(string suffix, Vector3 point, float radius, bool eye)
         {
             var mine = markedIds.Contains(accessory.Data.Me);
-            var dp = DrawTools.Create(accessory, name: $"{prefix}_{suffix}", position: point, scale: new Vector2(radius), color: mine == eye ? highlight : other, delay: delay, duration: duration, scaleMode: ScaleMode.None);
-            DrawTools.Send(accessory, DrawModeEnum.Default, DrawTypeEnum.Circle, dp, current =>
+            var dp = DrawTools.Create(accessory, name: $"{prefix}_{suffix}", position: point, scale: new Vector2(radius), innerScale: new Vector2(Math.Max(0f, radius - 0.12f)), color: mine == eye ? highlight : other, delay: delay, duration: duration, scaleMode: ScaleMode.None);
+            DrawTools.Send(accessory, DrawModeEnum.Default, DrawTypeEnum.Donut, dp, current =>
             {
                 if (generation != P4Guide__generation || P4Guide__phase != P4Guide_Phase.P4)
                     return;

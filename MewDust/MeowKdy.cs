@@ -1,4 +1,4 @@
-﻿// 按指南整合五阶段绘制与指路；技能覆盖与取舍见同目录整合说明.md
+// 按指南整合五阶段绘制与指路；技能覆盖与取舍见同目录整合说明.md
 #nullable disable
 // 基于原作者脚本整合。原始来源和技能采用规则见同目录《整合说明.md》。
 #nullable enable annotations
@@ -38,7 +38,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace KodakkuScripts.DancingMad;
-[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1：新增P5遗弃末世四轮顺时针圆弧指路（分摊头标暂用00A1）；P3黑洞新增TDN优先级；统一文字/TTS开关与当前指路青色，保留下一步预览原色；修复P4石化眼完整空心圆环。")]
+[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1.1", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1.1：P1固定半场实际分散时按XML火真假、原始冰方向及TH/DPS分组引路至对应站位中心，持续至本人受到47771后切换预站位，不新增圆圈。")]
 public class DancingMadIntegrated : IDisposable
 {
 #region 用户设置：通用 → P1 → P2 → P3 → P4 → P5
@@ -1824,6 +1824,14 @@ public class DancingMadIntegrated : IDisposable
             P1Guide__iceIsReal = null;
             P1Guide__iceDiagonalIsLeftUpRightDown = null;
             P1Guide__actualStack = null;
+            P1Guide__xmlFireIsReal = null;
+            P1Guide__xmlRawSpread = null;
+            P1Guide__xmlIceMainDiagonal = null;
+            P1Guide__xmlIceFireReady.Reset();
+            P1Guide__xmlSpreadGuideStarted = false;
+            P1Guide__xmlSpreadHitReceived = false;
+            P1Guide__xmlSpreadNextGuide = null;
+            P1Guide__xmlSpreadDrawName = null;
             P1Guide__iceFireTargets.Clear();
             P1Guide__waveCannonTargets.Clear();
             P1Guide__action47784Targets.Clear();
@@ -1895,8 +1903,16 @@ public class DancingMadIntegrated : IDisposable
     private bool? P1Guide__iceIsReal = null;
     // true = 左上右下，false = 左下右上
     private bool? P1Guide__iceDiagonalIsLeftUpRightDown = null;
-    // true = 实际分摊，false = 实际散开
+    // Coda原始头标分类，仅供原逻辑记录/调试；最终散摊需结合火真假。
     private bool? P1Guide__actualStack = null;
+    private bool? P1Guide__xmlFireIsReal;
+    private bool? P1Guide__xmlRawSpread;
+    private bool? P1Guide__xmlIceMainDiagonal;
+    private readonly ManualResetEvent P1Guide__xmlIceFireReady = new(false);
+    private bool P1Guide__xmlSpreadGuideStarted;
+    private bool P1Guide__xmlSpreadHitReceived;
+    private Action P1Guide__xmlSpreadNextGuide;
+    private string P1Guide__xmlSpreadDrawName;
     private readonly HashSet<uint> P1Guide__iceFireTargets = new();
     private readonly HashSet<uint> P1Guide__waveCannonTargets = new();
     private readonly Dictionary<uint, Vector3> P1Guide__action47784Targets = new();
@@ -1911,6 +1927,86 @@ public class DancingMadIntegrated : IDisposable
     private const uint P1Guide_RealIceAction = 47768;
     private const uint P1Guide_StackIcon = 0x0080;
     private const uint P1Guide_SpreadIcon = 0x007F;
+    // p1完整.xml：按用户要求只用于固定半场的分散指路，分组固定选择XML的TH/DPS分支。
+    [ScriptMethod(name: "P1指路 · 固定半场XML冰方向", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:regex:^(47768|47774)$"], userControl: false)]
+    public void P1Guide_RecordXmlSpreadIce(Event ev, ScriptAccessory sa)
+    {
+        using var eventScope = ScriptRuntime.Enter(sa);
+        if (!P1Guide_IsPhase(P1Guide__phase, 1.1) || P1Guide_XuanHuHuMode != P1Guide_XuanHuHuGuideMode.固定半场)
+            return;
+        lock (P1Guide__iceFireLock)
+        {
+            if (!ScriptRuntime.IsCurrent(sa))
+                return;
+            // RadToDir(h,-4)：四斜向NW/SW/SE/NE；保留原始方向，不按真假冰反转。
+            var direction = (ev.SourceRotation / Math.PI + 1.0) * 2.0 - 0.5;
+            direction = ((direction + 0.5) % 4.0 + 4.0) % 4.0 - 0.5;
+            P1Guide__xmlIceMainDiagonal = (int)Math.Round(direction) % 2 == 0;
+            P1Guide_SetXmlIceFireReady();
+        }
+    }
+
+    [ScriptMethod(name: "P1指路 · 固定半场XML火真假与散摊", eventType: EventTypeEnum.TargetIcon, eventCondition: ["Id:regex:^(02A1|02A2|007F|0080)$"], userControl: false)]
+    public void P1Guide_RecordXmlSpreadFire(Event ev, ScriptAccessory sa)
+    {
+        using var eventScope = ScriptRuntime.Enter(sa);
+        if (!P1Guide_IsPhase(P1Guide__phase, 1.1) || P1Guide_XuanHuHuMode != P1Guide_XuanHuHuGuideMode.固定半场)
+            return;
+        var icon = ev["Id"];
+        var isFireTruth = icon is "02A1" or "02A2";
+        if (isFireTruth)
+        {
+            var boss = sa.Data.Objects.SearchById(ev.TargetId);
+            if (boss == null || !boss.IsValid() || boss.DataId != 19504)
+                return;
+        }
+        else if (!sa.Data.PartyList.Any(id => (ulong)id == ev.TargetId))
+            return;
+        lock (P1Guide__iceFireLock)
+        {
+            if (!ScriptRuntime.IsCurrent(sa))
+                return;
+            if (isFireTruth)
+                P1Guide__xmlFireIsReal = icon == "02A2";
+            else
+                P1Guide__xmlRawSpread = icon == "007F";
+            P1Guide_SetXmlIceFireReady();
+        }
+    }
+
+    // 调用方持有iceFireLock；false也是已采集，不把假火/原始分摊误判为“未准备”。
+    private void P1Guide_SetXmlIceFireReady()
+    {
+        // 实际分摊仍走原Coda点位，不额外要求XML的47768/47774方向；实际分散才等XML方向。
+        if (P1Guide__xmlFireIsReal.HasValue && P1Guide__xmlRawSpread.HasValue &&
+            (P1Guide__xmlFireIsReal.Value != P1Guide__xmlRawSpread.Value || P1Guide__xmlIceMainDiagonal.HasValue))
+            P1Guide__xmlIceFireReady.Set();
+    }
+
+    private static Vector3 P1Guide_GetXmlThDpsSpreadPoint(int partyIndex, bool iceMainDiagonal)
+    {
+        if (partyIndex < 0 || partyIndex >= 8)
+            throw new ArgumentOutOfRangeException(nameof(partyIndex));
+        // XML myIdx=partyIndex+1：MT/D1、ST/D2、H1/D3、H2/D4分别取1、2、3、4点。
+        var dir4 = partyIndex < 4 ? (iceMainDiagonal ? 1 : 0) : (iceMainDiagonal ? 3 : 2);
+        var local = (partyIndex % 4) switch
+        {
+            0 => new Vector2(-1f, -6.5f),
+            1 => new Vector2(-6.5f, -1f),
+            2 => dir4 % 2 == 0 ? new Vector2(-9f, -9f) : new Vector2(-1f, -14f),
+            _ => dir4 % 2 == 0 ? new Vector2(-14f, -1f) : new Vector2(-9f, -9f),
+        };
+        // PictoACT Dir4是四正向旋转：0不转、1逆时针90°、2为180°、3为逆时针270°。
+        var offset = dir4 switch
+        {
+            0 => local,
+            1 => new Vector2(local.Y, -local.X),
+            2 => -local,
+            _ => new Vector2(-local.Y, local.X),
+        };
+        return new Vector3(100f + offset.X, 0.1f, 100f + offset.Y);
+    }
+
     [ScriptMethod(name: "P1指路 · P1_冰爆_记录冰真假与方向", eventType: EventTypeEnum.StartCasting, eventCondition: ["ActionId:regex:^(47768|47771)$"], userControl: false)]
     public void P1Guide_P1_冰爆_记录冰真假与方向(Event evt, ScriptAccessory sa)
     {
@@ -2038,19 +2134,33 @@ public class DancingMadIntegrated : IDisposable
         ScriptRuntime.Run(sa, async () =>
         {
             await ScriptRuntime.Delay(sa, 100);
+            var fixedHalf = P1Guide_XuanHuHuMode == P1Guide_XuanHuHuGuideMode.固定半场;
+            if (fixedHalf && !ScriptRuntime.Wait(sa, P1Guide__xmlIceFireReady, 2500))
+            {
+                sa.Debug("固定半场分散判断缺少XML冰方向/火真假/玩家头标，停止本次指路，避免猜测散摊。");
+                return;
+            }
+            if (!P1Guide_IsPhase(P1Guide__phase, 1.1))
+                return;
             bool? iceDiagonalIsLeftUpRightDown;
             bool? iceIsReal;
             bool? actualStack;
+            bool xmlSpread;
+            bool xmlIceMainDiagonal;
             HashSet<uint> waveCannonTargetsSnapshot;
             lock (P1Guide__iceFireLock)
             {
                 iceDiagonalIsLeftUpRightDown = P1Guide__iceDiagonalIsLeftUpRightDown;
                 iceIsReal = P1Guide__iceIsReal;
                 actualStack = P1Guide__actualStack;
+                // XML b散=(b真火==b散raw)：假火必须翻转原始头标。
+                xmlSpread = fixedHalf && P1Guide__xmlFireIsReal.HasValue && P1Guide__xmlRawSpread.HasValue &&
+                    P1Guide__xmlFireIsReal.Value == P1Guide__xmlRawSpread.Value;
+                xmlIceMainDiagonal = P1Guide__xmlIceMainDiagonal.GetValueOrDefault();
                 waveCannonTargetsSnapshot = new HashSet<uint>(P1Guide__waveCannonTargets);
             }
 
-            if (iceDiagonalIsLeftUpRightDown == null)
+            if (iceDiagonalIsLeftUpRightDown == null && !xmlSpread)
             {
                 sa.Debug("玄乎乎魔法指路失败：没有记录到冰方向。");
                 return;
@@ -2065,12 +2175,14 @@ public class DancingMadIntegrated : IDisposable
             }
 
             bool meHas002D = waveCannonTargetsSnapshot.Contains(sa.Data.Me);
-            Vector3 coveredUpperPoint = iceDiagonalIsLeftUpRightDown.Value ? P1Guide_UpperLeftPoint : P1Guide_UpperRightPoint;
-            Vector3 uncoveredUpperPoint = iceDiagonalIsLeftUpRightDown.Value ? P1Guide_UpperRightPoint : P1Guide_UpperLeftPoint;
+            Vector3 coveredUpperPoint = iceDiagonalIsLeftUpRightDown.GetValueOrDefault() ? P1Guide_UpperLeftPoint : P1Guide_UpperRightPoint;
+            Vector3 uncoveredUpperPoint = iceDiagonalIsLeftUpRightDown.GetValueOrDefault() ? P1Guide_UpperRightPoint : P1Guide_UpperLeftPoint;
             Vector3 GetFirstGuidePos(uint playerId)
             {
                 bool has002D = waveCannonTargetsSnapshot.Contains(playerId);
                 int playerIdx = P1Guide_PartyIndex(party, playerId);
+                if (xmlSpread)
+                    return P1Guide_GetXmlThDpsSpreadPoint(playerIdx, xmlIceMainDiagonal);
                 if (P1Guide_XuanHuHuMode == P1Guide_XuanHuHuGuideMode.固定半场)
                 {
                     // 固定半场：0/1/2/3 固定左半场，4/5/6/7 固定右半场。
@@ -2097,68 +2209,127 @@ public class DancingMadIntegrated : IDisposable
             }
 
             Vector3 myFirstGuidePos = GetFirstGuidePos(sa.Data.Me);
-            var firstGuideDp = sa.WaypointDp(myFirstGuidePos, 3000, 0, $"P1_冰爆_玄乎乎魔法指路_第一段_{P1Guide_XuanHuHuMode}_{myIdx}");
-            DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, firstGuideDp);
+            var firstGuideDp = sa.WaypointDp(myFirstGuidePos, xmlSpread ? (uint)MAXIMUM_DURATION : 3000u, 0, $"P1_冰爆_玄乎乎魔法指路_第一段_{P1Guide_XuanHuHuMode}_{myIdx}");
+            if (xmlSpread)
+            {
+                lock (P1Guide__iceFireLock)
+                {
+                    if (!ScriptRuntime.IsCurrent(sa) || P1Guide__xmlSpreadGuideStarted)
+                        return;
+                    P1Guide__xmlSpreadGuideStarted = true;
+                    if (P1Guide__xmlSpreadHitReceived)
+                    {
+                        // 处理线程排队期间本人已中47771时，直接衔接预站位，不补画过期分散箭头。
+                        DrawSecondGuide();
+                    }
+                    else
+                    {
+                        P1Guide__xmlSpreadDrawName = firstGuideDp.Name;
+                        P1Guide__xmlSpreadNextGuide = () =>
+                        {
+                            if (eventScope.IsCurrent)
+                                DrawSecondGuide();
+                        };
+                        DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, firstGuideDp);
+                    }
+                }
+            }
+            else
+            {
+                DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, firstGuideDp);
+            }
             sa.Debug($"""
             玄乎乎魔法第一段指路:
             Phase={P1Guide__phase}
             Mode={P1Guide_XuanHuHuMode}
             IceIsReal={iceIsReal}
             ActualStack={actualStack}
-            ActualDiagonal={(iceDiagonalIsLeftUpRightDown.Value ? "左上右下" : "左下右上")}
+            XmlSpread={xmlSpread}
+            XmlIceMainDiagonal={xmlIceMainDiagonal}
+            ActualDiagonal={(iceDiagonalIsLeftUpRightDown.GetValueOrDefault() ? "左上右下" : "左下右上")}
             MyIndex={myIdx}
             MeHas002D={meHas002D}
             FirstSide={(IsRightHalfForSecondGuide(sa.Data.Me) ? "右半场" : "左半场")}
             TargetPoint={myFirstGuidePos}
             DrawName=P1_冰爆_玄乎乎魔法指路_第一段_{P1Guide_XuanHuHuMode}_{myIdx}
             """);
+            if (xmlSpread)
+                return; // 固定半场实际分散改由本人47771伤害事件切换，不预设第二段时间。
             await ScriptRuntime.Delay(sa, 5000);
-            var rightSidePoints = new List<Vector3>
-            {
-                new(102.25f, 0.00f, 100.00f),
-                new(106.81f, 0.00f, 100.00f),
-                new(111.45f, 0.00f, 100.00f),
-                new(116.25f, 0.00f, 100.00f),
-            };
-            var leftSidePoints = new List<Vector3>
-            {
-                new(97.75f, 0.00f, 100.00f),
-                new(93.19f, 0.00f, 100.00f),
-                new(88.55f, 0.00f, 100.00f),
-                new(83.75f, 0.00f, 100.00f),
-            };
-            var rightSideMembers = party.Where(IsRightHalfForSecondGuide).OrderBy(id => P1Guide_PartyIndex(party, id)).ToList();
-            var leftSideMembers = party.Where(id => !IsRightHalfForSecondGuide(id)).OrderBy(id => P1Guide_PartyIndex(party, id)).ToList();
-            Vector3? mySecondGuidePos = null;
-            int myRightOrder = rightSideMembers.IndexOf(sa.Data.Me);
-            if (myRightOrder >= 0 && myRightOrder < rightSidePoints.Count)
-                mySecondGuidePos = rightSidePoints[myRightOrder];
-            int myLeftOrder = leftSideMembers.IndexOf(sa.Data.Me);
-            if (myLeftOrder >= 0 && myLeftOrder < leftSidePoints.Count)
-                mySecondGuidePos = leftSidePoints[myLeftOrder];
-            if (mySecondGuidePos == null)
-            {
-                sa.Debug("玄乎乎魔法第二段指路失败：没有找到自己的左右半场排序。");
-                return;
-            }
+            DrawSecondGuide();
 
-            var secondGuideDp = sa.WaypointDp(mySecondGuidePos.Value, 5000, 0, $"P1_冰爆_玄乎乎魔法指路_第二段_{P1Guide_XuanHuHuMode}_{myIdx}");
-            DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, secondGuideDp);
-            string side = myRightOrder >= 0 ? "右半场" : "左半场";
-            int order = myRightOrder >= 0 ? myRightOrder : myLeftOrder;
-            sa.Debug($"""
-            玄乎乎魔法第二段指路:
-            Phase={P1Guide__phase}
-            Mode={P1Guide_XuanHuHuMode}
-            Side={side}
-            Order={order}
-            MyIndex={myIdx}
-            TargetPoint={mySecondGuidePos.Value}
-            DrawName=P1_冰爆_玄乎乎魔法指路_第二段_{P1Guide_XuanHuHuMode}_{myIdx}
-            RightMembers={string.Join(",", rightSideMembers.Select(x => P1Guide_PartyIndex(party, x)))}
-            LeftMembers={string.Join(",", leftSideMembers.Select(x => P1Guide_PartyIndex(party, x)))}
-            """);
+            void DrawSecondGuide()
+            {
+                var rightSidePoints = new List<Vector3>
+                {
+                    new(102.25f, 0.00f, 100.00f),
+                    new(106.81f, 0.00f, 100.00f),
+                    new(111.45f, 0.00f, 100.00f),
+                    new(116.25f, 0.00f, 100.00f),
+                };
+                var leftSidePoints = new List<Vector3>
+                {
+                    new(97.75f, 0.00f, 100.00f),
+                    new(93.19f, 0.00f, 100.00f),
+                    new(88.55f, 0.00f, 100.00f),
+                    new(83.75f, 0.00f, 100.00f),
+                };
+                var rightSideMembers = party.Where(IsRightHalfForSecondGuide).OrderBy(id => P1Guide_PartyIndex(party, id)).ToList();
+                var leftSideMembers = party.Where(id => !IsRightHalfForSecondGuide(id)).OrderBy(id => P1Guide_PartyIndex(party, id)).ToList();
+                Vector3? mySecondGuidePos = null;
+                int myRightOrder = rightSideMembers.IndexOf(sa.Data.Me);
+                if (myRightOrder >= 0 && myRightOrder < rightSidePoints.Count)
+                    mySecondGuidePos = rightSidePoints[myRightOrder];
+                int myLeftOrder = leftSideMembers.IndexOf(sa.Data.Me);
+                if (myLeftOrder >= 0 && myLeftOrder < leftSidePoints.Count)
+                    mySecondGuidePos = leftSidePoints[myLeftOrder];
+                if (mySecondGuidePos == null)
+                {
+                    sa.Debug("玄乎乎魔法第二段指路失败：没有找到自己的左右半场排序。");
+                    return;
+                }
+
+                var secondGuideDp = sa.WaypointDp(mySecondGuidePos.Value, 5000, 0, $"P1_冰爆_玄乎乎魔法指路_第二段_{P1Guide_XuanHuHuMode}_{myIdx}");
+                DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, secondGuideDp);
+                string side = myRightOrder >= 0 ? "右半场" : "左半场";
+                int order = myRightOrder >= 0 ? myRightOrder : myLeftOrder;
+                sa.Debug($"""
+                玄乎乎魔法第二段指路:
+                Phase={P1Guide__phase}
+                Mode={P1Guide_XuanHuHuMode}
+                Side={side}
+                Order={order}
+                MyIndex={myIdx}
+                TargetPoint={mySecondGuidePos.Value}
+                DrawName=P1_冰爆_玄乎乎魔法指路_第二段_{P1Guide_XuanHuHuMode}_{myIdx}
+                RightMembers={string.Join(",", rightSideMembers.Select(x => P1Guide_PartyIndex(party, x)))}
+                LeftMembers={string.Join(",", leftSideMembers.Select(x => P1Guide_PartyIndex(party, x)))}
+                """);
+            }
         });
+    }
+
+    [ScriptMethod(name: "P1指路 · 固定半场分散结算后预站位", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:47771"], userControl: false)]
+    public void P1Guide_OnXmlSpreadHit(Event ev, ScriptAccessory sa)
+    {
+        using var eventScope = ScriptRuntime.Enter(sa);
+        if (P1Guide_XuanHuHuMode != P1Guide_XuanHuHuGuideMode.固定半场 || ev.TargetId != sa.Data.Me)
+            return;
+        lock (P1Guide__iceFireLock)
+        {
+            if (!ScriptRuntime.IsCurrent(sa) ||
+                (P1Guide__xmlSpreadNextGuide == null && !P1Guide_IsPhase(P1Guide__phase, 1.1)))
+                return;
+            P1Guide__xmlSpreadHitReceived = true;
+            var nextGuide = P1Guide__xmlSpreadNextGuide;
+            if (nextGuide == null)
+                return;
+            // 清除待切换状态后再画预站位，多目标/重复ActionEffect不会重复提交第二段。
+            P1Guide__xmlSpreadNextGuide = null;
+            sa.Method.RemoveDraw($"^{System.Text.RegularExpressions.Regex.Escape(P1Guide__xmlSpreadDrawName)}$");
+            P1Guide__xmlSpreadDrawName = null;
+            nextGuide();
+        }
     }
 
     [ScriptMethod(name: "P1指路 · P1_冰爆_47784换位指路", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:47784"], userControl: false)]
@@ -14381,6 +14552,7 @@ public class DancingMadIntegrated : IDisposable
             phase3sub2_waterCrystalSemaphore.Dispose();
             phase3sub3_bigBangSemaphore.Dispose();
             shenaniganSemaphore.Dispose();
+            P1Guide__xmlIceFireReady.Dispose();
             P3Guide__udmP3Param.一运状态记录.Dispose();
             P3Guide__udmP3Param.一运水晶记录.Dispose();
             P3Guide__udmP3Param.一水火准备.Dispose();

@@ -1387,12 +1387,12 @@
   {
     "Name": "绝欧精装 Reborn",
     "Guid": "6272e52b-5500-4ff0-8634-dd15f2e3b25e",
-    "Version": "0.0.0.19",
+    "Version": "0.0.0.20",
     "Author": "Usami",
     "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.cs",
-    "Note": "v0.0.0.19\n修改自Karlin/Meva的脚本，\n谨慎使用特殊功能。",
-    "UpdateInfo": "0.0.0.19\n1. 在 Coda 佬的帮助下修复了队友视角下的自动面向功能。",
-    "UpdateTime": "2026-10-12T05:28:14Z",
+    "Note": "v0.0.0.20\n修改自Karlin/Meva的脚本，\n谨慎使用特殊功能。",
+    "UpdateInfo": "0.0.0.20\n1. 适配超新版鸭鸭",
+    "UpdateTime": "2026-12-08T12:23:48Z",
     "TerritoryIds": [
       1122
     ]

@@ -38,7 +38,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace KodakkuScripts.DancingMad;
-[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1.2", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1.2：P4石化眼新增当前视角90度红绿面向提示并移除点名白线；P5地水清理过期绘制，地火按目标圈中心是否被覆盖切换引路，保留未来落点圈。")]
+[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1.3", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1.3：P1固定半场分散与分摊统一为第一段3秒自动结束、5秒后绘制预站位；团灭时重置并仅清除整合脚本自身绘制。")]
 public class DancingMadIntegrated : IDisposable
 {
 #region 用户设置：通用 → P1 → P2 → P3 → P4 → P5
@@ -1825,10 +1825,6 @@ public class DancingMadIntegrated : IDisposable
             P1Guide__xmlRawSpread = null;
             P1Guide__xmlIceMainDiagonal = null;
             P1Guide__xmlIceFireReady.Reset();
-            P1Guide__xmlSpreadGuideStarted = false;
-            P1Guide__xmlSpreadHitReceived = false;
-            P1Guide__xmlSpreadNextGuide = null;
-            P1Guide__xmlSpreadDrawName = null;
             P1Guide__iceFireTargets.Clear();
             P1Guide__waveCannonTargets.Clear();
             P1Guide__action47784Targets.Clear();
@@ -1906,10 +1902,6 @@ public class DancingMadIntegrated : IDisposable
     private bool? P1Guide__xmlRawSpread;
     private bool? P1Guide__xmlIceMainDiagonal;
     private readonly ManualResetEvent P1Guide__xmlIceFireReady = new(false);
-    private bool P1Guide__xmlSpreadGuideStarted;
-    private bool P1Guide__xmlSpreadHitReceived;
-    private Action P1Guide__xmlSpreadNextGuide;
-    private string P1Guide__xmlSpreadDrawName;
     private readonly HashSet<uint> P1Guide__iceFireTargets = new();
     private readonly HashSet<uint> P1Guide__waveCannonTargets = new();
     private readonly Dictionary<uint, Vector3> P1Guide__action47784Targets = new();
@@ -2206,35 +2198,9 @@ public class DancingMadIntegrated : IDisposable
             }
 
             Vector3 myFirstGuidePos = GetFirstGuidePos(sa.Data.Me);
-            var firstGuideDp = sa.WaypointDp(myFirstGuidePos, xmlSpread ? (uint)MAXIMUM_DURATION : 3000u, 0, $"P1_冰爆_玄乎乎魔法指路_第一段_{P1Guide_XuanHuHuMode}_{myIdx}");
-            if (xmlSpread)
-            {
-                lock (P1Guide__iceFireLock)
-                {
-                    if (!ScriptRuntime.IsCurrent(sa) || P1Guide__xmlSpreadGuideStarted)
-                        return;
-                    P1Guide__xmlSpreadGuideStarted = true;
-                    if (P1Guide__xmlSpreadHitReceived)
-                    {
-                        // 处理线程排队期间本人已中47771时，直接衔接预站位，不补画过期分散箭头。
-                        DrawSecondGuide();
-                    }
-                    else
-                    {
-                        P1Guide__xmlSpreadDrawName = firstGuideDp.Name;
-                        P1Guide__xmlSpreadNextGuide = () =>
-                        {
-                            if (eventScope.IsCurrent)
-                                DrawSecondGuide();
-                        };
-                        DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, firstGuideDp);
-                    }
-                }
-            }
-            else
-            {
-                DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, firstGuideDp);
-            }
+            // 分散与分摊共用同一生命周期：第一段3秒到期，5秒后进入预站位。
+            var firstGuideDp = sa.WaypointDp(myFirstGuidePos, 3000u, 0, $"P1_冰爆_玄乎乎魔法指路_第一段_{P1Guide_XuanHuHuMode}_{myIdx}");
+            DrawTools.Send(sa, DrawModeEnum.Imgui, DrawTypeEnum.Displacement, firstGuideDp);
             sa.Debug($"""
             玄乎乎魔法第一段指路:
             Phase={P1Guide__phase}
@@ -2250,8 +2216,6 @@ public class DancingMadIntegrated : IDisposable
             TargetPoint={myFirstGuidePos}
             DrawName=P1_冰爆_玄乎乎魔法指路_第一段_{P1Guide_XuanHuHuMode}_{myIdx}
             """);
-            if (xmlSpread)
-                return; // 固定半场实际分散改由本人47771伤害事件切换，不预设第二段时间。
             await ScriptRuntime.Delay(sa, 5000);
             DrawSecondGuide();
 
@@ -2304,29 +2268,6 @@ public class DancingMadIntegrated : IDisposable
                 """);
             }
         });
-    }
-
-    [ScriptMethod(name: "P1指路 · 固定半场分散结算后预站位", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:47771"], userControl: false)]
-    public void P1Guide_OnXmlSpreadHit(Event ev, ScriptAccessory sa)
-    {
-        using var eventScope = ScriptRuntime.Enter(sa);
-        if (P1Guide_XuanHuHuMode != P1Guide_XuanHuHuGuideMode.固定半场 || ev.TargetId != sa.Data.Me)
-            return;
-        lock (P1Guide__iceFireLock)
-        {
-            if (!ScriptRuntime.IsCurrent(sa) ||
-                (P1Guide__xmlSpreadNextGuide == null && !P1Guide_IsPhase(P1Guide__phase, 1.1)))
-                return;
-            P1Guide__xmlSpreadHitReceived = true;
-            var nextGuide = P1Guide__xmlSpreadNextGuide;
-            if (nextGuide == null)
-                return;
-            // 清除待切换状态后再画预站位，多目标/重复ActionEffect不会重复提交第二段。
-            P1Guide__xmlSpreadNextGuide = null;
-            sa.Method.RemoveDraw($"^{System.Text.RegularExpressions.Regex.Escape(P1Guide__xmlSpreadDrawName)}$");
-            P1Guide__xmlSpreadDrawName = null;
-            nextGuide();
-        }
     }
 
     [ScriptMethod(name: "P1指路 · P1_冰爆_47784换位指路", eventType: EventTypeEnum.ActionEffect, eventCondition: ["ActionId:47784"], userControl: false)]
@@ -14527,6 +14468,15 @@ public class DancingMadIntegrated : IDisposable
 #endregion 灵视版基础脚本与范围绘制
 #region 统一生命周期与任务清理
     private ScriptAccessory _runtimeAccessory;
+    [ScriptMethod(name: "通用 团灭后重置并清除整合脚本绘制", eventType: EventTypeEnum.Director,
+        eventCondition: ["Command:40000005"], userControl: false)]
+    public void OnPartyWipe(Event ev, ScriptAccessory accessory)
+    {
+        // Director.Wipe：不等待重新挑战。沿用统一Init取消本脚本旧代次、延迟任务和回调状态。
+        Init(accessory);
+        // Init内部使用RemoveDraw(".*")，默认仅清除本整合脚本的绘制。
+    }
+
     /// <summary>先清除上一轮绘图，再初始化状态，避免初始化末尾删掉并发事件的新指路。</summary>
     public void Init(ScriptAccessory accessory)
     {

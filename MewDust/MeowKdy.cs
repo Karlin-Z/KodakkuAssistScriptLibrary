@@ -38,7 +38,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace KodakkuScripts.DancingMad;
-[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1.1", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1.1：P1固定半场实际分散时按XML火真假、原始冰方向及TH/DPS分组引路至对应站位中心，持续至本人受到47771后切换预站位，不新增圆圈。")]
+[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1.2", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1.2：P4石化眼新增当前视角90度红绿面向提示并移除点名白线；P5地水清理过期绘制，地火按目标圈中心是否被覆盖切换引路，保留未来落点圈。")]
 public class DancingMadIntegrated : IDisposable
 {
 #region 用户设置：通用 → P1 → P2 → P3 → P4 → P5
@@ -166,9 +166,6 @@ public class DancingMadIntegrated : IDisposable
     public static bool P3Guide_BlizKefkaIsNorth { get; set; } = true;
 
     // P4 设置
-    [UserSetting("P4 诅咒之嚎 类型指示 不绘制自身的诅咒之嚎")]
-    public bool phase4_disableCursedShriekOnMe { get; set; } = false;
-
     [UserSetting("P4 混沌之炎与混沌之水 仅绘制自身的引导范围")]
     public bool phase4_disableStrayBaitOnOthers { get; set; } = true;
 
@@ -9258,100 +9255,6 @@ public class DancingMadIntegrated : IDisposable
         }
     }
 
-    [ScriptMethod(name: "P4 诅咒之嚎 (类型指示)", eventType: EventTypeEnum.StatusAdd, eventCondition: ["StatusID:5543"])]
-    public void P4_诅咒之嚎_类型指示(Event @event, ScriptAccessory accessory)
-    {
-        using var eventScope = ScriptRuntime.Enter(accessory);
-        if (majorPhase != 4 && !skipPhaseChecks)
-        {
-            return;
-        }
-
-        if (string.Equals(@event["SourceId"], "00000000"))
-        {
-            return;
-        }
-
-        if (!convertObjectIdToDecimal(@event["TargetId"], out var targetId))
-        {
-            return;
-        }
-
-        if (targetId == accessory.Data.Me)
-        {
-            if (phase4_disableCursedShriekOnMe)
-            {
-                return;
-            }
-        }
-
-        int durationMilliseconds = 0;
-        try
-        {
-            durationMilliseconds = JsonConvert.DeserializeObject<int>(@event["DurationMilliseconds"]);
-        }
-        catch (Exception e)
-        {
-            accessory.Log.Error("DurationMilliseconds deserialization failed.");
-            return;
-        }
-
-        if (durationMilliseconds <= 0 || durationMilliseconds > MAXIMUM_DURATION)
-        {
-            return;
-        }
-
-        int standardDuration = 8000;
-        int delay = 0;
-        int duration = 0;
-        if (durationMilliseconds <= standardDuration)
-        {
-            delay = 0;
-            duration = durationMilliseconds;
-        }
-        else
-        {
-            delay = durationMilliseconds - standardDuration;
-            duration = standardDuration;
-        }
-
-        var currentProperties = DrawTools.Create(accessory);
-        if (!phase4_fakeNeoExdeathAction)
-        {
-            currentProperties = DrawTools.Create(accessory, name: $"P4_诅咒之嚎_类型指示1_{targetId}", scale: new(0.125f, 6), owner: targetId);
-            currentProperties.FixRotation = true;
-            currentProperties.Rotation = float.Pi / 4;
-            currentProperties.Color = colourOfExtremelyDangerousAttacks.V4.WithW(4);
-            currentProperties.Delay = delay;
-            currentProperties.DestoryAt = duration;
-            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Straight, currentProperties);
-            currentProperties = DrawTools.Create(accessory, name: $"P4_诅咒之嚎_类型指示2_{targetId}", scale: new(0.125f, 6), owner: targetId);
-            currentProperties.FixRotation = true;
-            currentProperties.Rotation = -(float.Pi / 4);
-            currentProperties.Color = colourOfExtremelyDangerousAttacks.V4.WithW(4);
-            currentProperties.Delay = delay;
-            currentProperties.DestoryAt = duration;
-            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Straight, currentProperties);
-        }
-        else
-        {
-            currentProperties = DrawTools.Create(accessory, name: $"P4_诅咒之嚎_类型指示1_{targetId}", scale: new(0.125f, 2), owner: targetId);
-            currentProperties.FixRotation = true;
-            currentProperties.Rotation = -(float.Pi / 4 * 3);
-            currentProperties.Color = accessory.Data.DefaultSafeColor.WithW(4);
-            currentProperties.Delay = delay;
-            currentProperties.DestoryAt = duration;
-            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Rect, currentProperties);
-            currentProperties = DrawTools.Create(accessory, name: $"P4_诅咒之嚎_类型指示2_{targetId}", scale: new(0.125f, 4), owner: targetId);
-            currentProperties.FixRotation = true;
-            currentProperties.Rotation = float.Pi / 4 * 3;
-            currentProperties.Color = accessory.Data.DefaultSafeColor.WithW(4);
-            currentProperties.Delay = delay;
-            currentProperties.DestoryAt = duration;
-            DrawTools.Send(accessory, DrawModeEnum.Imgui, DrawTypeEnum.Rect, currentProperties);
-        }
-    }
-
     [ScriptMethod(name: "P4 诅咒之嚎 (指示清除)", eventType: EventTypeEnum.StatusRemove, eventCondition: ["StatusID:5543"], userControl: false)]
     public void P4_诅咒之嚎_指示清除(Event @event, ScriptAccessory accessory)
     {
@@ -12044,6 +11947,10 @@ public class DancingMadIntegrated : IDisposable
         DrawCircle("Left", points[0], 1.0f, true);
         DrawCircle("Right", points[1], 1.0f, true);
         DrawCircle("Crowd", points[2], 1.5f, false);
+        // 替代旧点名白线：只显示当前视角的前方90度，真假按本轮记录。
+        accessory.Method.RemoveDraw("^P4_诅咒之嚎_类型指示[12]_.*");
+        P4Guide_DrawPetrifyFacing(accessory, generation, face, party, markedIds, delay, duration, prefix);
+
 
         if (delay == 0)
         {
@@ -12054,6 +11961,65 @@ public class DancingMadIntegrated : IDisposable
             // 第二轮等到箭头真正出现的时刻再取位置；延时跟随回放倍速、暂停与回跳。
             ScriptRuntime.Schedule(accessory, delay, () => P4Guide_DrawXmlPetrifyAssignedGuide(accessory, generation, round, party, markedIds, points[0], points[1], points[2], duration, prefix));
         }
+    }
+
+    private static bool P4Guide_IsInForwardQuarter(Vector3 viewer, float rotation, Vector3 eye)
+    {
+        var dx = eye.X - viewer.X;
+        var dz = eye.Z - viewer.Z;
+        var lengthSquared = dx * dx + dz * dz;
+        if (lengthSquared < 0.000001f)
+            return false; // 重叠时无法判定相对方向，不当成已面对。
+        var dot = dx * MathF.Sin(rotation) + dz * MathF.Cos(rotation);
+        return dot >= MathF.Sqrt(lengthSquared) * MathF.Cos(MathF.PI / 4f) - 0.00001f;
+    }
+
+    private static bool P4Guide_PetrifyFacingSafe(bool fakeEye, bool marked, int visibleEyes)
+        => fakeEye ? visibleEyes == (marked ? 1 : 2) : visibleEyes == 0;
+
+    private void P4Guide_DrawPetrifyFacing(ScriptAccessory accessory, int generation, bool fakeEye,
+        uint[] party, HashSet<uint> markedIds, int delay, int duration, string prefix)
+    {
+        // 参考龙诗P2：Default/Fan + Owner跟随角色旋转；颜色在回调按当前面向直接切换。
+        var dp = DrawTools.Create(accessory, name: $"{prefix}_Facing", owner: accessory.Data.Me,
+            scale: new Vector2(5f), radian: MathF.PI / 2f, rotation: 0f,
+            color: accessory.Data.DefaultDangerColor, delay: delay, duration: duration, scaleMode: ScaleMode.None);
+        dp.FixRotation = false;
+        DrawTools.Send(accessory, DrawModeEnum.Default, DrawTypeEnum.Fan, dp, current =>
+        {
+            lock (P4Guide__p4Lock)
+            {
+                var viewId = accessory.Data.Me;
+                var viewer = accessory.Data.Objects.SearchById(viewId);
+                current.Owner = viewId;
+                if (generation != P4Guide__generation || P4Guide__phase != P4Guide_Phase.P4 ||
+                    !party.Contains(viewId) || viewer == null || !viewer.IsValid())
+                {
+                    current.Scale = Vector2.Zero;
+                    return;
+                }
+                current.Scale = new Vector2(5f);
+                var visible = 0;
+                var known = markedIds.Count == 2;
+                var viewerPosition = viewer.Position;
+                var viewerRotation = viewer.Rotation;
+                foreach (var eyeId in markedIds)
+                {
+                    if (eyeId == viewId)
+                        continue;
+                    var eye = accessory.Data.Objects.SearchById(eyeId);
+                    if (eye == null || !eye.IsValid())
+                    {
+                        known = false;
+                        continue;
+                    }
+                    if (P4Guide_IsInForwardQuarter(viewerPosition, viewerRotation, eye.Position))
+                        visible++;
+                }
+                var safe = known && P4Guide_PetrifyFacingSafe(fakeEye, markedIds.Contains(viewId), visible);
+                current.Color = safe ? new Vector4(0f, 1f, 0f, 0.75f) : accessory.Data.DefaultDangerColor;
+            }
+        });
     }
 
     private void P4Guide_DrawXmlPetrifyAssignedGuide(ScriptAccessory accessory, int generation, int round, uint[] party, HashSet<uint> markedIds, Vector3 left, Vector3 right, Vector3 crowd, int duration, string prefix)
@@ -13192,6 +13158,7 @@ public class DancingMadIntegrated : IDisposable
     private bool P5Draw__fireFirstHalfDrawn;
     private readonly List<int> P5Draw__fireGuideCols = new();
     private readonly List<int> P5Draw__fireGuideRels = new();
+    private readonly List<(Vector3 Center, double ExpiresAt)> P5Draw__fireDangerZones = new();
     // 框架每方法一线程且无序列化，47931(初始化)与47932(步进)会并发变更火状态，
     // 迟到的 47931 会 Clear 掉已记录的相位导致 n 索引错位、误选路线分支，故加锁串行化。
     private readonly object P5Draw__fireLock = new object ();
@@ -13436,9 +13403,12 @@ public class DancingMadIntegrated : IDisposable
             P5Draw__fireCount++;
             var round = P5Draw__fireCount;
             P5Draw__lastFireActivityTime = DateTime.Now;
+            var dangerDir = P5Draw_RotationToDirection(rot);
+            for (var i = 0; i < P5Draw_FireStepCount; i++)
+                P5Draw__fireDangerZones.Add((pos + dangerDir * (P5Draw_FireStepDistance * i), P5Draw_FireClockMs() + castDurationMs + P5Draw_FireFirstExplosionDelayMs + P5Draw_FireExplosionIntervalMs * i));
             if (P5Draw_EnableFireDraw)
             {
-                var dir = P5Draw_RotationToDirection(rot);
+                var dir = dangerDir;
                 var fireColor = P5Draw_FireDangerColor.V4;
                 for (var i = 0; i < P5Draw_FireStepCount; i++)
                 {
@@ -13466,6 +13436,7 @@ public class DancingMadIntegrated : IDisposable
         if (!isNewSequence)
             return;
         P5Draw__fireCount = 0;
+        P5Draw__fireDangerZones.Clear();
         P5Draw_ClearFireSafeGuideState();
         P5Draw__fireGuideInitialized = true;
         P5Draw_RemoveFireSafeGuideDraws(accessory);
@@ -13489,6 +13460,7 @@ public class DancingMadIntegrated : IDisposable
 
     private void P5Draw_ClearFireSafeGuideState()
     {
+        P5Draw__fireRouteGeneration++;
         P5Draw__fireCandidateLeftCol = 0;
         P5Draw__fireCandidateRightCol = 0;
         P5Draw__fireSafeCenter = P5Draw_ArenaCenter;
@@ -13497,6 +13469,7 @@ public class DancingMadIntegrated : IDisposable
         P5Draw__fireInitialPointDrawn = false;
         P5Draw__fireRouteCompleted = false;
         P5Draw__fireFirstHalfDrawn = false;
+        P5Draw__fireDangerZones.Clear();
         P5Draw__fireGuideCols.Clear();
         P5Draw__fireGuideRels.Clear();
     }
@@ -13585,38 +13558,20 @@ public class DancingMadIntegrated : IDisposable
 
     private void P5Draw_DrawFireFirstHalfRoute(ScriptAccessory accessory, int rel1)
     {
-        var dirN4 = rel1 == 1 ? 3 : 1;
-        var from = P5Draw_FireDiagonalPoint(dirN4);
+        var from = P5Draw_FireDiagonalPoint(rel1 == 1 ? 3 : 1);
         var to = P5Draw__fireSafeCenter + (P5Draw__fireSafeCenter - from);
         var delay = Math.Max(0, P5Draw_FireDelayForColumn(P5Draw__fireCandidateRightCol + 1) - P5Draw_FireWaveIntervalMs);
-        var total = Math.Max(P5Draw_FireGuideDurationMs, delay + 5000);
-        P5Draw_DrawFirePoint(accessory, "FirstHalf_From", from, P5Draw_FireRoutePointRadius, 0, total, P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFirePoint(accessory, "FirstHalf_To", to, P5Draw_FireRoutePointRadius, 0, total, P5Draw_FireSafeColor.V4);
-        P5Draw_DrawFireRouteLine(accessory, "FirstHalf_Line", from, to, 0, total, P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFireGuideTo(accessory, "FirstHalf_Wait", from, 0, Math.Max(1, delay), P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFireGuideTo(accessory, "FirstHalf_Cross", to, delay, Math.Max(1, total - delay), P5Draw_FireSafeColor.V4);
+        P5Draw_StartFireRoute(accessory, "FirstHalf", new[] { from, to }, new[] { 0, delay });
         P5Draw__fireFirstHalfDrawn = true;
-        if (P5Draw_FireSafeDebug)
-            accessory.Method.SendChat($"/e [地火安全] 路线14前半 dirN4={dirN4} delay={delay}ms");
     }
 
     private void P5Draw_DrawFireSecondHalfRoute(ScriptAccessory accessory, int rel1, int rel4)
     {
-        var clockwise = rel1 == rel4;
-        var dir4 = P5Draw_FireDir4FromRelPair(rel1, rel4);
-        var route = P5Draw_FireFullRouteCardinals(dir4, clockwise);
-        var p2 = P5Draw_FireCardinalPoint(route[1]);
-        var p3 = P5Draw_FireCardinalPoint(route[2]);
+        var route = P5Draw_FireFullRouteCardinals(P5Draw_FireDir4FromRelPair(rel1, rel4), rel1 == rel4);
         var delay = Math.Max(0, P5Draw_FireDelayForColumn(P5Draw__fireCandidateLeftCol + (rel1 == 1 ? 0 : 1)));
-        var total = Math.Max(P5Draw_FireGuideDurationMs, delay + 5000);
-        P5Draw_DrawFirePoint(accessory, "SecondHalf_P2", p2, P5Draw_FireRoutePointRadius, 0, total, P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFirePoint(accessory, "SecondHalf_P3", p3, P5Draw_FireRoutePointRadius, 0, total, P5Draw_FireSafeColor.V4);
-        P5Draw_DrawFireRouteLine(accessory, "SecondHalf_Line", p2, p3, 0, total, P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFireGuideTo(accessory, "SecondHalf_Wait", p2, 0, Math.Max(1, delay), P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFireGuideTo(accessory, "SecondHalf_Cross", p3, delay, Math.Max(1, total - delay), P5Draw_FireSafeColor.V4);
+        P5Draw_StartFireRoute(accessory, "SecondHalf",
+            new[] { P5Draw_FireCardinalPoint(route[1]), P5Draw_FireCardinalPoint(route[2]) }, new[] { 0, delay });
         P5Draw__fireRouteCompleted = true;
-        if (P5Draw_FireSafeDebug)
-            accessory.Method.SendChat($"/e [地火安全] 路线14后半 dir4={dir4} clockwise={clockwise} delay={delay}ms");
     }
 
     private void P5Draw_DrawFireInitialPoint(ScriptAccessory accessory, int n, int rel)
@@ -13631,60 +13586,136 @@ public class DancingMadIntegrated : IDisposable
 
     private void P5Draw_DrawFireFullRoute(ScriptAccessory accessory, string suffix, int dir4, bool clockwise, int delay1, int delay2)
     {
-        P5Draw_RemoveFireInitialPointDraws(accessory);
-        delay1 = Math.Max(0, delay1);
-        delay2 = Math.Max(delay1 + 1, delay2);
-        var total = Math.Max(P5Draw_FireGuideDurationMs, delay2 + 5000);
         var route = P5Draw_FireFullRouteCardinals(dir4, clockwise);
-        var p1 = P5Draw_FireCardinalPoint(route[0]);
-        var p2 = P5Draw_FireCardinalPoint(route[1]);
-        var p3 = P5Draw_FireCardinalPoint(route[2]);
-        P5Draw_DrawFirePoint(accessory, $"{suffix}_P1", p1, P5Draw_FireRoutePointRadius, 0, total, P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFirePoint(accessory, $"{suffix}_P2", p2, P5Draw_FireRoutePointRadius, 0, total, P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFirePoint(accessory, $"{suffix}_P3", p3, P5Draw_FireRoutePointRadius, 0, total, P5Draw_FireSafeColor.V4);
-        P5Draw_DrawFireRouteLine(accessory, $"{suffix}_Line12", p1, p2, 0, total, P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFireRouteLine(accessory, $"{suffix}_Line23", p2, p3, 0, total, P5Draw_FireSafeColor.V4);
-        P5Draw_DrawFireGuideTo(accessory, $"{suffix}_Guide1", p1, 0, Math.Max(1, delay1), P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFireGuideTo(accessory, $"{suffix}_Guide2", p2, delay1, Math.Max(1, delay2 - delay1), P5Draw_FireRouteColor.V4);
-        P5Draw_DrawFireGuideTo(accessory, $"{suffix}_Guide3", p3, delay2, Math.Max(1, total - delay2), P5Draw_FireSafeColor.V4);
+        P5Draw_StartFireRoute(accessory, suffix,
+            route.Select(P5Draw_FireCardinalPoint).ToArray(), new[] { 0, Math.Max(0, delay1), Math.Max(delay1 + 1, delay2) });
         P5Draw__fireRouteCompleted = true;
-        if (P5Draw_FireSafeDebug)
-            accessory.Method.SendChat($"/e [地火安全] {suffix} dir4={dir4} clockwise={clockwise} delay1={delay1}ms delay2={delay2}ms");
+    }
+
+    private int P5Draw__fireRouteGeneration;
+
+    private void P5Draw_StartFireRoute(ScriptAccessory accessory, string suffix, Vector3[] points, int[] earliestMs)
+    {
+        P5Draw_RemoveFireRouteDraws(accessory);
+        var generation = P5Draw__fireRouteGeneration;
+        var prefix = $"{suffix}_Route";
+        var startedAt = P5Draw_FireClockMs();
+        var enteredAt = startedAt;
+        var stage = 0;
+        // 未来点和路线从开始就可见。危险检测只约束当前箭头切换，绝不隐藏未来圈。
+        for (var i = 0; i < points.Length; i++)
+            P5Draw_DrawFirePoint(accessory, $"{prefix}_P{i}", points[i], P5Draw_FireRoutePointRadius,
+                0, P5Draw_MAXIMUM_DURATION, i == points.Length - 1 ? P5Draw_FireSafeColor.V4 : P5Draw_FireRouteColor.V4);
+        for (var i = 1; i < points.Length; i++)
+            P5Draw_DrawFireRouteLine(accessory, $"{prefix}_Line{i}", points[i - 1], points[i],
+                0, P5Draw_MAXIMUM_DURATION, i == 2 ? P5Draw_FireSafeColor.V4 : P5Draw_FireRouteColor.V4);
+
+        string Name(string item) => $"^{System.Text.RegularExpressions.Regex.Escape(P5Draw_FireSafePrefix + "_" + prefix + "_" + item)}$";
+        void DrawCurrent()
+        {
+            accessory.Method.RemoveDraw(Name("Current"));
+            P5Draw_DrawFireGuideTo(accessory, $"{prefix}_Current", points[stage], 0, P5Draw_MAXIMUM_DURATION, UnifiedGuidanceColor);
+        }
+        DrawCurrent(); // 第一段不受危险区限制。
+        void Tick()
+        {
+            lock (P5Draw__fireLock)
+            {
+                if (generation != P5Draw__fireRouteGeneration || !ScriptRuntime.IsCurrent(accessory))
+                    return;
+                var now = P5Draw_FireClockMs();
+                if (stage == points.Length - 1)
+                {
+                    if (now - enteredAt >= 5000)
+                    {
+                        P5Draw_RemoveFireRouteDraws(accessory);
+                        return;
+                    }
+                }
+                else
+                {
+                    // 每段从实际开始计时：危险等待不会耗掉下一段寿命或一次跳过两个目标。
+                    var minTravelMs = stage == 0 ? 0 : Vector3.Distance(points[stage - 1], points[stage]) / 6f * 1000f + 250f;
+                    if (now - startedAt >= earliestMs[stage + 1] && now - enteredAt >= minTravelMs &&
+                        !P5Draw_FireCenterCovered(points[stage + 1]))
+                    {
+                        accessory.Method.RemoveDraw(Name($"P{stage}"));
+                        if (stage > 0)
+                            accessory.Method.RemoveDraw(Name($"Line{stage}"));
+                        stage++;
+                        enteredAt = now;
+                        DrawCurrent();
+                    }
+                }
+                ScriptRuntime.Schedule(accessory, 50, Tick);
+            }
+        }
+        ScriptRuntime.Schedule(accessory, 50, Tick);
     }
 
     private void P5Draw_DrawFirePoint(ScriptAccessory accessory, string suffix, Vector3 pos, float radius, int delayMs, int durationMs, Vector4 color)
     {
-        if (durationMs <= 0)
-            return;
+        if (durationMs <= 0) return;
         var dp = DrawTools.Create(accessory, name: $"{P5Draw_FireSafePrefix}_{suffix}", position: pos, scale: new Vector2(radius), color: color, delay: delayMs, duration: durationMs, scaleMode: ScaleMode.None);
         DrawTools.Send(accessory, P5Draw_DM, DrawTypeEnum.Circle, dp);
     }
 
     private void P5Draw_DrawFireGuideTo(ScriptAccessory accessory, string suffix, Vector3 target, int delayMs, int durationMs, Vector4 color)
     {
-        if (durationMs <= 0)
-            return;
-        // 每段出现时即为当前指路；路线预览在 DrawFireRouteLine 中保留源颜色。
+        if (durationMs <= 0) return;
         var dp = DrawTools.Create(accessory, name: $"{P5Draw_FireSafePrefix}_{suffix}", owner: accessory.Data.Me, targetPosition: target, scale: new Vector2(P5Draw_FireGuideWidth), scaleMode: ScaleMode.YByDistance, color: UnifiedGuidanceColor, delay: delayMs, duration: durationMs);
         DrawTools.Send(accessory, P5Draw_DMG, DrawTypeEnum.Displacement, dp);
     }
 
     private void P5Draw_DrawFireRouteLine(ScriptAccessory accessory, string suffix, Vector3 from, Vector3 to, int delayMs, int durationMs, Vector4 color)
     {
-        if (durationMs <= 0)
-            return;
+        if (durationMs <= 0) return;
         var dp = DrawTools.Create(accessory, name: $"{P5Draw_FireSafePrefix}_{suffix}", position: from, targetPosition: to, scale: new Vector2(P5Draw_FireRouteLineWidth), scaleMode: ScaleMode.YByDistance, color: color, delay: delayMs, duration: durationMs);
         DrawTools.Send(accessory, P5Draw_DMG, DrawTypeEnum.Arrow, dp, preserveColor: true);
     }
 
     private void P5Draw_RemoveFireSafeGuideDraws(ScriptAccessory accessory)
     {
-        accessory.Method.RemoveDraw($"{P5Draw_FireSafePrefix}_.*");
+        lock (P5Draw__fireLock)
+        {
+            P5Draw__fireRouteGeneration++;
+            accessory.Method.RemoveDraw($"{P5Draw_FireSafePrefix}_.*");
+        }
     }
 
     private void P5Draw_RemoveFireInitialPointDraws(ScriptAccessory accessory)
     {
         accessory.Method.RemoveDraw($"{P5Draw_FireSafePrefix}_Initial.*");
+    }
+
+    private void P5Draw_RemoveFireRouteDraws(ScriptAccessory accessory)
+    {
+        lock (P5Draw__fireLock)
+        {
+            P5Draw__fireRouteGeneration++;
+            // 替换整套方案时清旧路线，保留安全中心；逐段推进只清当前方案已走过的点/线。
+            accessory.Method.RemoveDraw($"^{System.Text.RegularExpressions.Regex.Escape(P5Draw_FireSafePrefix)}_(?!Center$).*");
+        }
+    }
+
+    // 第三/第四圈只检查目标中心是否被半径6m的未结束地火覆盖，不检查路径、角色位置或额外半径。
+    // 与插件绘图使用同一回放时钟，暂停/变速时不会使用现实时间提前判定安全。
+    private static readonly Func<double> P5Draw_FireClockMs = (Func<double>)typeof(ScriptAccessory).Assembly
+        .GetType("KodakkuAssist.Module.Script.Timeline.ReplayClock", true)
+        .GetProperty("NowMs", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+        .GetGetMethod(true).CreateDelegate(typeof(Func<double>));
+
+    private bool P5Draw_FireCenterCovered(Vector3 target)
+    {
+        lock (P5Draw__fireLock)
+        {
+            var now = P5Draw_FireClockMs();
+            var radiusSquared = P5Draw_FireCircleRadius * P5Draw_FireCircleRadius;
+            return P5Draw__fireDangerZones.Any(zone =>
+                zone.ExpiresAt > now &&
+                (zone.Center.X - target.X) * (zone.Center.X - target.X) +
+                (zone.Center.Z - target.Z) * (zone.Center.Z - target.Z) <= radiusSquared);
+        }
     }
 
     private P5Draw_FireSafeStrategy P5Draw_ResolveFireSafeStrategy(ScriptAccessory accessory)
@@ -14313,6 +14344,8 @@ public class DancingMadIntegrated : IDisposable
                     }
                     else if (P5Draw__floodGroupCount == 2)
                     {
+                        // 新一轮地水寻路开始前清除上一轮的安全圈、路线点和箭头；_Water 危险矩形不匹配此名称。
+                        accessory.Method.RemoveDraw($"^{P5Draw_DrawPrefix}_Flood.*");
                         if (P5Draw__savedFloodSafe1.HasValue && P5Draw_EnableFloodMidNode)
                         {
                             var routeMid = P5Draw__savedFloodMid1 ?? P5Draw_BuildFloodRouteMidFallback(safePos, P5Draw__savedFloodSafe1.Value);
@@ -14398,10 +14431,11 @@ public class DancingMadIntegrated : IDisposable
         var active = P5Draw_FloodRouteStartColor.V4;
         var midActive = P5Draw_FloodRouteMidColor.V4;
         var finalActive = P5Draw_FloodRouteFinalColor.V4;
-        P5Draw_DrawFloodRoutePoint(a, "Route2_Base", safe2, 1.35f, 0, displayDuration, inactive);
-        P5Draw_DrawFloodRoutePoint(a, "RouteMid_Base", mid, 1.2f, 0, displayDuration, inactive);
+        // 底色是全路线预览：已走过的点/边在下一段指路开始时到期，当前及后续路线继续显示。
+        P5Draw_DrawFloodRoutePoint(a, "Route2_Base", safe2, 1.35f, 0, Math.Max(0, firstResolve), inactive);
+        P5Draw_DrawFloodRoutePoint(a, "RouteMid_Base", mid, 1.2f, 0, Math.Max(0, secondResolve), inactive);
         P5Draw_DrawFloodRoutePoint(a, "Route1_Base", safe1, 1.35f, 0, displayDuration, inactive);
-        P5Draw_DrawFloodRouteLine(a, "Route_2_To_Mid_Base", safe2, mid, 0, displayDuration, inactive);
+        P5Draw_DrawFloodRouteLine(a, "Route_2_To_Mid_Base", safe2, mid, 0, Math.Max(0, secondResolve), inactive);
         P5Draw_DrawFloodRouteLine(a, "Route_Mid_To_1_Base", mid, safe1, 0, displayDuration, inactive);
         P5Draw_DrawFloodRoutePoint(a, "Route2_Active", safe2, 1.55f, secondStart, Math.Max(0, firstResolve - secondStart), active);
         P5Draw_DrawFloodGuideTo(a, "RouteGuide_To_2", safe2, secondStart, Math.Max(0, firstResolve - secondStart), active);

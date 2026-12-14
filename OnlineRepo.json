@@ -1387,12 +1387,23 @@
   {
     "Name": "绝欧精装 Reborn",
     "Guid": "6272e52b-5500-4ff0-8634-dd15f2e3b25e",
-    "Version": "0.0.0.20",
+    "Version": "0.0.0.21",
     "Author": "Usami",
-    "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.cs",
-    "Note": "v0.0.0.20\n修改自Karlin/Meva的脚本，\n谨慎使用特殊功能。",
-    "UpdateInfo": "0.0.0.20\n1. 适配超新版鸭鸭",
-    "UpdateTime": "2026-12-08T12:23:48Z",
+    "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.Base.cs",
+    "Parts": [
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.Common.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P1.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P2.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P3.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P4.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P5A.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P5B.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P5C.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.P6.cs"
+    ],
+    "Note": "v0.0.0.21\n修改自Karlin/Meva的脚本，\n谨慎使用特殊功能。",
+    "UpdateInfo": "0.0.0.21\n1. 拆分脚本，调整部分绘图为 Vfx\n2. 增加 Boss 透明化功能",
+    "UpdateTime": "2026-12-14T15:13:47Z",
     "TerritoryIds": [
       1122
     ]

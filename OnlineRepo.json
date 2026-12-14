@@ -610,12 +610,12 @@
   {
     "Name": "妖星乱舞绝境战 P1-P5 整合版",
     "Guid": "7683ff42-5a9b-4987-a4f4-7f148597b19b",
-    "Version": "1.0.1.1",
+    "Version": "1.0.1.3",
     "Author": "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer",
     "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/MewDust/MeowKdy.cs",
     "Note": "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。",
-    "UpdateInfo": "1.0.1.1：P1固定半场实际分散时按XML火真假、原始冰方向及TH/DPS分组引路至对应站位中心，持续至本人受到47771后切换预站位，不新增圆圈。",
-    "UpdateTime": "2026-12-06T20:51:30Z",
+    "UpdateInfo": "1.0.1.3：P1固定半场分散与分摊统一为第一段3秒自动结束、5秒后绘制预站位；团灭时重置并仅清除整合脚本自身绘制。",
+    "UpdateTime": "2026-12-12T12:21:40Z",
     "TerritoryIds": [
       1363
     ]
@@ -1387,12 +1387,12 @@
   {
     "Name": "绝欧精装 Reborn",
     "Guid": "6272e52b-5500-4ff0-8634-dd15f2e3b25e",
-    "Version": "0.0.0.19",
+    "Version": "0.0.0.20",
     "Author": "Usami",
     "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopReborn/TopReborn.cs",
-    "Note": "v0.0.0.19\n修改自Karlin/Meva的脚本，\n谨慎使用特殊功能。",
-    "UpdateInfo": "0.0.0.19\n1. 在 Coda 佬的帮助下修复了队友视角下的自动面向功能。",
-    "UpdateTime": "2026-10-12T05:28:14Z",
+    "Note": "v0.0.0.20\n修改自Karlin/Meva的脚本，\n谨慎使用特殊功能。",
+    "UpdateInfo": "0.0.0.20\n1. 适配超新版鸭鸭",
+    "UpdateTime": "2026-12-08T12:23:48Z",
     "TerritoryIds": [
       1122
     ]

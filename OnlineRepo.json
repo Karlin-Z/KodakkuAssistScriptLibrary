@@ -1243,12 +1243,12 @@
   {
     "Name": "绝巴哈姆特 Reborn",
     "Guid": "e2e37136-72a2-46b0-abc7-ade17da161b7",
-    "Version": "0.0.0.4",
+    "Version": "0.0.0.5",
     "Author": "Usami",
     "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.cs",
-    "Note": "0.0.0.4\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\n加了很多很多东西。\n原脚本作者：Joshua，Meva，KnightRider，Usami",
-    "UpdateInfo": "0.0.0.4\n1. 移除了 P3F_踩塔判定倒计时。",
-    "UpdateTime": "2026-09-17T01:45:20Z",
+    "Note": "0.0.0.5\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\n加了很多很多东西。\n原脚本作者：Joshua，Meva，KnightRider，Usami",
+    "UpdateInfo": "0.0.0.5\n1. 修复 P1 黑球指路可能出现的报错",
+    "UpdateTime": "2026-12-19T05:27:12Z",
     "TerritoryIds": [
       733
     ]

@@ -610,12 +610,12 @@
   {
     "Name": "妖星乱舞绝境战 P1-P5 整合版",
     "Guid": "7683ff42-5a9b-4987-a4f4-7f148597b19b",
-    "Version": "1.0.1.3",
+    "Version": "1.0.1.4",
     "Author": "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer",
     "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/MewDust/MeowKdy.cs",
     "Note": "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。",
-    "UpdateInfo": "1.0.1.3：P1固定半场分散与分摊统一为第一段3秒自动结束、5秒后绘制预站位；团灭时重置并仅清除整合脚本自身绘制。",
-    "UpdateTime": "2026-12-12T12:21:40Z",
+    "UpdateInfo": "1.0.1.4：P3一运准备信号超时后，补发可验证的坦克拉怪指路；夜音分散回退使用缓存的原始火组身份。",
+    "UpdateTime": "2026-12-26T15:29:46Z",
     "TerritoryIds": [
       1363
     ]
@@ -1243,12 +1243,12 @@
   {
     "Name": "绝巴哈姆特 Reborn",
     "Guid": "e2e37136-72a2-46b0-abc7-ade17da161b7",
-    "Version": "0.0.0.4",
+    "Version": "0.0.0.5",
     "Author": "Usami",
     "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.cs",
-    "Note": "0.0.0.4\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\n加了很多很多东西。\n原脚本作者：Joshua，Meva，KnightRider，Usami",
-    "UpdateInfo": "0.0.0.4\n1. 移除了 P3F_踩塔判定倒计时。",
-    "UpdateTime": "2026-09-17T01:45:20Z",
+    "Note": "0.0.0.5\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\n加了很多很多东西。\n原脚本作者：Joshua，Meva，KnightRider，Usami",
+    "UpdateInfo": "0.0.0.5\n1. 修复 P1 黑球指路可能出现的报错",
+    "UpdateTime": "2026-12-19T05:27:12Z",
     "TerritoryIds": [
       733
     ]

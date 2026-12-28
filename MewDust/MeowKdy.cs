@@ -38,7 +38,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace KodakkuScripts.DancingMad;
-[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1.3", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1.3：P1固定半场分散与分摊统一为第一段3秒自动结束、5秒后绘制预站位；团灭时重置并仅清除整合脚本自身绘制。")]
+[ScriptType(name: "妖星乱舞绝境战 P1-P5 整合版", territorys: [1363], guid: "7683ff42-5a9b-4987-a4f4-7f148597b19b", version: "1.0.1.4", author: "Cicero 灵视 & Codaaaaaa & Usami & RyougiMio & Errer", note: "作者ID先后无意义，要是使用此脚本，请避免和其它妖星脚本一同启用。", updateInfo: "1.0.1.4：P3一运准备信号超时后，补发可验证的坦克拉怪指路；夜音分散回退使用缓存的原始火组身份。")]
 public class DancingMadIntegrated : IDisposable
 {
 #region 用户设置：通用 → P1 → P2 → P3 → P4 → P5
@@ -7024,6 +7024,8 @@ public class DancingMadIntegrated : IDisposable
     private UDMP3Params P3Guide__udmP3Param = new UDMP3Params();
     private PriorityDict P3Guide__pd = new PriorityDict();
     private PriorityDict P3Guide__pdCaptain = new PriorityDict();
+    // 夜音一运回退用的原始1600火组身份，避免8秒后状态消失导致分散指路丢失。
+    private readonly HashSet<uint> P3Guide__oneFirePlayers = new();
 
 
     public enum P3Guide_BoAStgEnum
@@ -7071,6 +7073,8 @@ public class DancingMadIntegrated : IDisposable
         sa.DebugMsg($"脚本 {P3Guide_Name} v{P3Guide_Version}{P3Guide_DebugVersion} 完成初始化，_runId {P3Guide__runId}");
         P3Guide__pd.Init(sa, "初始化");
         P3Guide__pdCaptain.Init(sa, "初始化");
+        lock (P3Guide__pd)
+            P3Guide__oneFirePlayers.Clear();
         P3Guide__udmP3Param.Reset(sa);
         if (P3Guide_P3B1CaptainMode)
             sa.Method.MarkClear();
@@ -7222,6 +7226,8 @@ public class DancingMadIntegrated : IDisposable
     public void P3Guide_P3A_一运分P_深层痛楚(Event ev, ScriptAccessory sa)
     {
         using var eventScope = ScriptRuntime.Enter(sa);
+        lock (P3Guide__pd)
+            P3Guide__oneFirePlayers.Clear();
         P3Guide__pd.Init(sa, "P3一运");
         P3Guide__pd.AddPriorities([1, 2, 3, 4, 5, 6, 7, 8]);
         P3Guide__udmP3Param.当前阶段 = 3100;
@@ -7242,6 +7248,8 @@ public class DancingMadIntegrated : IDisposable
         {
             var statusId = ev.StatusId;
             var playerIdx = sa.GetPlayerIdIndex((uint)ev.TargetId);
+            if (statusId == 混沌之炎 && playerIdx >= 0)
+                P3Guide__oneFirePlayers.Add((uint)ev.TargetId);
             var priVal = ev.StatusId switch
             {
                 混沌之炎 => 100,
@@ -7375,7 +7383,17 @@ public class DancingMadIntegrated : IDisposable
             if (P3Guide__udmP3Param.当前阶段 != 3100)
                 return;
             if (!ScriptRuntime.Wait(sa, P3Guide__udmP3Param.一水火准备, 2000))
+            {
+                // 沿用本地脚本的回退思路：准备信号超时不延长等待，改从当前可验证的数据单独补指路。
+                if (runId != P3Guide__runId || P3Guide__udmP3Param.当前阶段 != 3100)
+                    return;
+                P3Guide_TryLocalTankBossGuide(sa, runId);
+                await ScriptRuntime.Delay(sa, 6000);
+                if (runId == P3Guide__runId && P3Guide__udmP3Param.当前阶段 == 3100)
+                    P3Guide_TryLocalWaterFireGuide(sa, P3Guide__udmP3Param.一水火指路与绘图时间);
+                P3Guide__udmP3Param.一水火准备.Reset();
                 return;
+            }
             sa.DebugMsg($"开始");
             var myIndex = sa.GetMyIndex();
             // 艾克斯迪司 ST 无水晶
@@ -7406,6 +7424,88 @@ public class DancingMadIntegrated : IDisposable
             P3Guide_执行水火指路逻辑(sa, P3Guide__udmP3Param.一水火指路与绘图时间);
             P3Guide__udmP3Param.一水火准备.Reset();
         });
+    }
+
+    private bool P3Guide_TryLocalTankBossGuide(ScriptAccessory sa, int runId)
+    {
+        if (runId != P3Guide__runId || P3Guide__udmP3Param.当前阶段 != 3100 || sa.GetMyIndex() is < 0 or > 1)
+            return false;
+        if (!P3Guide_TryGetLocalCrystalRegions(sa, out int fire, out int water, out int wind))
+            return false;
+        int myIndex = sa.GetMyIndex();
+        bool pullsExdeath = myIndex == (P3Guide__udmP3Param.拉艾克斯迪司的是MT ? 0 : 1);
+        int region = pullsExdeath
+            ? (P3Guide_BoAStg == P3Guide_BoAStgEnum.TLB_拉火水晶_夜音 ? water : 6 - fire - water - wind)
+            : (P3Guide_BoAStg == P3Guide_BoAStgEnum.TLB_拉火水晶_夜音 ? fire : wind);
+        P3Guide_执行P3拉怪指路逻辑(sa, pullsExdeath ? "艾克斯迪司" : "卡奥斯", region, 6500,
+            !pullsExdeath && P3Guide_BoAStg == P3Guide_BoAStgEnum.正攻);
+        return true;
+    }
+
+    private bool P3Guide_TryGetLocalCrystalRegions(ScriptAccessory sa, out int fireRegion, out int waterRegion, out int windRegion)
+    {
+        fireRegion = P3Guide__udmP3Param.火水晶方位;
+        waterRegion = P3Guide__udmP3Param.水水晶方位;
+        windRegion = P3Guide__udmP3Param.风水晶方位;
+        if (P3Guide_LocalCrystalRegionsValid(fireRegion, waterRegion, windRegion))
+            return true;
+
+        var crystals = sa.Data.Objects.Where(o => o.DataId is 2015290 or 2015291 or 2015292).ToArray();
+        if (crystals.Length != 3 || crystals.Select(o => o.DataId).Distinct().Count() != 3)
+            return false;
+        foreach (var crystal in crystals)
+        {
+            var region = crystal.Position.GetRadian(P3Guide_Center).RadianToRegion(4);
+            switch (crystal.DataId)
+            {
+                case 2015290: fireRegion = region; break;
+                case 2015291: waterRegion = region; break;
+                case 2015292: windRegion = region; break;
+            }
+        }
+        return P3Guide_LocalCrystalRegionsValid(fireRegion, waterRegion, windRegion);
+    }
+
+    private static bool P3Guide_LocalCrystalRegionsValid(int fire, int water, int wind) =>
+        fire is >= 0 and <= 3 && water is >= 0 and <= 3 && wind is >= 0 and <= 3 &&
+        fire != water && fire != wind && water != wind;
+
+    private bool P3Guide_TryLocalWaterFireGuide(ScriptAccessory sa, int destroyTime)
+    {
+        if (P3Guide_BoAStg != P3Guide_BoAStgEnum.TLB_拉火水晶_夜音 ||
+            !P3Guide_TryGetLocalCrystalRegions(sa, out int fire, out _, out _) || destroyTime <= 0)
+            return false;
+
+        uint[] firePlayers;
+        lock (P3Guide__pd)
+            firePlayers = P3Guide__oneFirePlayers.ToArray();
+        if (firePlayers.Length != 2)
+        {
+            firePlayers = sa.Data.Objects.OfType<IPlayerCharacter>()
+                .Where(p => p.IsValid() && p.StatusList.Any(s => s.StatusId == 1600))
+                .Select(p => p.EntityId).Distinct().ToArray();
+        }
+        if (firePlayers.Length != 2)
+            return false;
+
+        // 夜音一运火组固定为两名1600持有者；按队伍顺序确定左右，和原PriorityDict分组顺序一致。
+        var party = sa.Data.PartyList.ToArray();
+        if (party.Length != 8 || firePlayers.Any(id => !party.Contains(id)))
+            return false;
+        var orderedFirePlayers = firePlayers.OrderBy(id => Array.IndexOf(party, id)).ToArray();
+        var myId = sa.Data.Me;
+        if (myId == orderedFirePlayers[0] || myId == orderedFirePlayers[1])
+        {
+            P3Guide__udmP3Param.火水晶方位 = fire;
+            P3Guide_DrawFireGuide_YY_Wf(sa, myId == orderedFirePlayers[0] ? 0 : 1, destroyTime);
+        }
+        else
+        {
+            P3Guide_DrawToCrystal(sa, fire, destroyTime, "风水去水");
+            sa.TextInfo("原地处理月环", 6000);
+            sa.TTS("原地处理月环", 3);
+        }
+        return true;
     }
 
     private void P3Guide_执行P3拉怪指路逻辑(ScriptAccessory sa, string bossStr, int region, int destroyTime, bool toCenter = false)

@@ -1409,6 +1409,19 @@
     ]
   },
   {
+    "Name": "绝欧精装 Reborn 自动头标",
+    "Guid": "7ea7a966-5e92-4576-849a-73bbc8be7c43",
+    "Version": "0.0.0.1",
+    "Author": "Usami & shizunana",
+    "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/06-EndWalker/TopRebornAutoMark/TopRebornAutoMark.cs",
+    "Note": "v0.0.0.1\n绘图基于 Usami 的绝欧精装 Reborn 0.0.0.21，原作 Karlin、Meva。请勿与原版同时启用。\n自动头标由 shizunana 整合，参考莫灵喵（MLM）v2.2 和阿洛（MnFeN）的宝宝椅（BBY）U6b v0.10.3。\nP1 线塔共用 MLM。P4 不发标。P5 一运 MLM 六标，BBY 八标，BBY 二运斜米。\n头标输出默认关闭。仅本地只给自己显示，全队模式会向队伍发标。\n全队模式只开一人，关闭其他标记器。队列 MT ST H1 H2 D1 D2 D3 D4。\n开怪前 /e toptest 测试排序，/e topclear 清标。全队清标会清掉所有头标。",
+    "UpdateInfo": "0.0.0.1\n首次发布独立自动头标版。支持 MLM、BBY 两种方案，默认关闭头标输出。",
+    "UpdateTime": "2026-12-29T03:39:30Z",
+    "TerritoryIds": [
+      1122
+    ]
+  },
+  {
     "Name": "FRU_Patch [光暗未来绝境战 补丁]",
     "Guid": "3076a62b-127e-468e-96d3-4f1d559857ec",
     "Version": "0.0.0.12",

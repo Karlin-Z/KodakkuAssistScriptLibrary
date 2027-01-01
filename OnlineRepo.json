@@ -1243,12 +1243,30 @@
   {
     "Name": "绝巴哈姆特 Reborn",
     "Guid": "e2e37136-72a2-46b0-abc7-ade17da161b7",
-    "Version": "0.0.0.5",
+    "Version": "0.0.0.6",
     "Author": "Usami",
-    "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.cs",
-    "Note": "0.0.0.5\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\n加了很多很多东西。\n原脚本作者：Joshua，Meva，KnightRider，Usami",
-    "UpdateInfo": "0.0.0.5\n1. 修复 P1 黑球指路可能出现的报错",
-    "UpdateTime": "2026-12-19T05:27:12Z",
+    "DownloadUrl": "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.Base.cs",
+    "Parts": [
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.Common.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P1.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2A.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2B.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2C.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P2D.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3A.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3B.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3C.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3D.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3E.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P3F.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P4.cs",
+      "https://raw.githubusercontent.com/Karlin-Z/KodakkuAssistScriptLibrary/main/lianying1997/04-StormBlood/UcobReborn/UcobReborn.P5.cs"
+    ],
+    "Note": "0.0.0.6\n基于 UCOB [巴哈姆特绝境战] 脚本的重置版。\n加了很多很多东西。\n原脚本作者：Joshua，Meva，KnightRider，Usami",
+    "UpdateInfo": "0.0.0.6\n1. 修复 P3E 黑球指路的索引越界报错\n2. 尝试修复双塔尼亚重开后不显示目标圈问题\n3. 拆分脚本方便开发",
+    "UpdateTime": "2027-01-01T06:18:14Z",
     "TerritoryIds": [
       733
     ]
